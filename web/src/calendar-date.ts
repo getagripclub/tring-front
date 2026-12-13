@@ -20,6 +20,10 @@ export function formatCalendarDate({ year, month, day }: CalendarDate): string {
   return `${year}년 ${month}월 ${day}일`;
 }
 
+export function formatIsoCalendarDate({ year, month, day }: CalendarDate): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function getSeoulToday(now = new Date()): CalendarDate {
   const parts = Object.fromEntries(seoulDateFormatter.formatToParts(now).map(({ type, value }) => [type, value]));
   return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };

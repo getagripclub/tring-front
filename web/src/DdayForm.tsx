@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 
-import { formatCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
+import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
 import { formatDdayLabel, parseDdayDate } from './dday';
 
 type Field = 'title' | 'date';
@@ -13,10 +13,6 @@ const invalidDateError = '유효한 기준일을 입력해 주세요.';
 function getTitleError(title: string): string | undefined {
   if (!title) return '제목을 입력해 주세요.';
   if (title.length > maxTitleLength) return `제목은 ${maxTitleLength}자 이하로 입력해 주세요.`;
-}
-
-function formatInputDate({ year, month, day }: CalendarDate): string {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export function DdayForm({ initialDate }: { initialDate: CalendarDate }) {
@@ -84,7 +80,7 @@ export function DdayForm({ initialDate }: { initialDate: CalendarDate }) {
             min="0001-01-01"
             max="9999-12-31"
             required
-            defaultValue={formatInputDate(initialDate)}
+            defaultValue={formatIsoCalendarDate(initialDate)}
             aria-invalid={Boolean(errors.date)}
             aria-describedby={errors.date ? 'dday-date-error' : undefined}
             onChange={({ currentTarget }) => handleEdit('date', parseDdayDate(currentTarget.value) ? undefined : invalidDateError)}
@@ -98,7 +94,7 @@ export function DdayForm({ initialDate }: { initialDate: CalendarDate }) {
           <section className="dday-preview" aria-labelledby="dday-preview-heading">
             <h2 id="dday-preview-heading">미리보기</h2>
             <p>{preview.title}</p>
-            <time dateTime={formatInputDate(preview.date)}>{formatCalendarDate(preview.date)}</time>
+            <time dateTime={formatIsoCalendarDate(preview.date)}>{formatCalendarDate(preview.date)}</time>
             <p className="dday-label">{preview.label}</p>
           </section>
         ) : null}

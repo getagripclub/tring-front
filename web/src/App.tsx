@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { getSeoulToday } from './calendar-date';
 import { DdayForm } from './DdayForm';
+import { DdayDetail, DdayList } from './DdayViews';
+import { ddayExamples } from './dday-examples';
 import { MonthCalendar } from './MonthCalendar';
 
 declare global {
@@ -11,6 +13,8 @@ declare global {
 }
 
 const bridgeVersion = 1;
+const calendarPath = '/';
+const ddayListPath = '/ddays';
 const exampleDetail = '/ddays/verification';
 const ddayEntryPath = '/dday/new';
 
@@ -18,25 +22,42 @@ function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
 }
 
-function isChildPage(path: string): boolean {
+function isFormOrDetail(path: string): boolean {
   return path === ddayEntryPath || Boolean(getDetailId(path));
 }
 
-function showChildPage(path: string) {
+function getStackParent() {
+  const parent: unknown = window.history.state?.tringParent;
+  if (parent === calendarPath || parent === ddayListPath) return parent;
+  if (window.history.state?.tringDetail === true) return calendarPath;
+}
+
+function getBackPath(path: string): string | undefined {
+  if (path === ddayListPath) return calendarPath;
+  if (path === ddayEntryPath) return getStackParent() ?? calendarPath;
+  if (getDetailId(path)) return getStackParent() ?? ddayListPath;
+}
+
+function showPage(path: string) {
   if (window.location.pathname === path) return;
 
-  if (isChildPage(window.location.pathname)) {
+  const current = window.location.pathname;
+  if (isFormOrDetail(current)) {
     window.history.replaceState(window.history.state, '', path);
   } else {
-    window.history.pushState({ tringDetail: true }, '', path);
+    const tringParent = current === ddayListPath ? ddayListPath : calendarPath;
+    window.history.pushState({ tringParent }, '', path);
   }
 }
 
-function goBackToHome() {
-  if (window.history.state?.tringDetail) {
+function goBackOnePage() {
+  const backPath = getBackPath(window.location.pathname);
+  if (!backPath) return;
+
+  if (getStackParent() === backPath) {
     window.history.back();
   } else {
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', backPath);
   }
 }
 
@@ -52,9 +73,14 @@ export function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
   const detailId = getDetailId(pathname);
+  const detail = ddayExamples.find(({ id }) => id === detailId);
+  const isMissingDetail = Boolean(detailId) && !detail;
+  const isDdayList = pathname === ddayListPath;
   const isDdayEntry = pathname === ddayEntryPath;
-  const canGoBack = isChildPage(pathname);
-  const headingText = isDdayEntry ? '디데이 추가' : detailId ? '디데이 상세 검증' : '트링';
+  const backPath = getBackPath(pathname);
+  const canGoBack = Boolean(backPath);
+  const headingText = detail?.name ?? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
+    isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링');
 
   useEffect(() => {
     document.title = canGoBack ? `${headingText} | 트링` : '트링(TRING)';
@@ -91,13 +117,13 @@ export function App() {
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
-        showChildPage(message.path);
+        showPage(message.path);
         updatePath();
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: message.path }));
       }
 
-      if (canOpenDday && message.type === 'go-back' && isChildPage(window.location.pathname)) {
-        goBackToHome();
+      if (canOpenDday && message.type === 'go-back') {
+        goBackOnePage();
         updatePath();
       }
     }
@@ -114,47 +140,54 @@ export function App() {
     };
   }, []);
 
-  function openExample(event: MouseEvent<HTMLAnchorElement>) {
+  function navigate(event: MouseEvent<HTMLAnchorElement>) {
     if (!shouldFollowLink(event)) return;
     event.preventDefault();
-    showChildPage(exampleDetail);
-    setPathname(exampleDetail);
-  }
-
-  function openDdayEntry(event: MouseEvent<HTMLAnchorElement>) {
-    if (!shouldFollowLink(event)) return;
-    event.preventDefault();
-    showChildPage(ddayEntryPath);
-    setPathname(ddayEntryPath);
-  }
-
-  function returnHome(event: MouseEvent<HTMLAnchorElement>) {
-    if (!shouldFollowLink(event)) return;
-    event.preventDefault();
-    goBackToHome();
+    showPage(event.currentTarget.pathname);
     setPathname(window.location.pathname);
   }
+
+  function goBack(event: MouseEvent<HTMLAnchorElement>) {
+    if (!shouldFollowLink(event)) return;
+    event.preventDefault();
+    goBackOnePage();
+    setPathname(window.location.pathname);
+  }
+
+  const today = getSeoulToday();
+  const backLinkText = backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
+    detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
 
   return (
     <main className="page">
       <h1 id={isDdayEntry ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1}>{headingText}</h1>
       {isDdayEntry ? (
-        <DdayForm initialDate={selectedDate} />
+        <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} />
+      ) : isDdayList ? (
+        <DdayList entries={ddayExamples} today={today} entryPath={ddayEntryPath} onNavigate={navigate} />
       ) : detailId ? (
-        <p>{detailId}</p>
+        detail ? <DdayDetail entry={detail} today={today} /> :
+          backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
       ) : (
         <MonthCalendar
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
-          ddayAction={<a href={ddayEntryPath} onClick={openDdayEntry}>디데이 추가</a>}
+          ddayAction={
+            <nav className="dday-actions" aria-label="디데이">
+              <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
+              <a href={ddayEntryPath} onClick={navigate}>디데이 추가</a>
+            </nav>
+          }
         />
       )}
-      {canGoBack ? (
-        <a href="/" onClick={returnHome}>{isDdayEntry ? '달력으로 돌아가기' : '홈으로 돌아가기'}</a>
+      {backPath ? (
+        <div>
+          <a href={backPath} onClick={goBack}>{backLinkText}</a>
+        </div>
       ) : null}
       {import.meta.env.DEV ? (
         <footer className="bridge-verification">
-          {!canGoBack ? <a href={exampleDetail} onClick={openExample}>검증용 디데이 열기</a> : null}
+          {!canGoBack ? <a href={exampleDetail} onClick={navigate}>검증용 디데이 열기</a> : null}
           {appConnected ? <p role="status">앱 연결됨</p> : null}
         </footer>
       ) : null}
