@@ -8,3 +8,16 @@
 body {
   margin: 0;
 }
+
+.page {
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: 2rem 1.5rem;
+}
+
+.page a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  color: var(--color-primary);
+}
