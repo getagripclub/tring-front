@@ -1,0 +1,29 @@
+import { utcDate, type CalendarDate } from './calendar-date.ts';
+
+const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+export function parseDdayDate(value: string): CalendarDate | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (year === 0) return null;
+
+  const date = utcDate(year, month - 1, day);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return null;
+
+  return { year, month, day };
+}
+
+function getUtcTime({ year, month, day }: CalendarDate): number {
+  return utcDate(year, month - 1, day).getTime();
+}
+
+export function formatDdayLabel(targetDate: CalendarDate, today: CalendarDate): string {
+  const days = (getUtcTime(targetDate) - getUtcTime(today)) / millisecondsPerDay;
+  if (days === 0) return 'D-Day';
+  return days > 0 ? `D−${days}` : `D+${-days}`;
+}

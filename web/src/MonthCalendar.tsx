@@ -1,4 +1,6 @@
-import { getMonthCells, getSeoulToday, shiftMonth, type CalendarDate } from './calendar-date';
+import type { ReactNode } from 'react';
+
+import { formatCalendarDate, getMonthCells, getSeoulToday, shiftMonth, type CalendarDate } from './calendar-date';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -6,16 +8,13 @@ function isSameDate(first: CalendarDate, second: CalendarDate): boolean {
   return first.year === second.year && first.month === second.month && first.day === second.day;
 }
 
-function formatDate({ year, month, day }: CalendarDate): string {
-  return `${year}년 ${month}월 ${day}일`;
-}
-
 type MonthCalendarProps = {
   selectedDate: CalendarDate;
   onSelectDate: (date: CalendarDate) => void;
+  ddayAction: ReactNode;
 };
 
-export function MonthCalendar({ selectedDate, onSelectDate }: MonthCalendarProps) {
+export function MonthCalendar({ selectedDate, onSelectDate, ddayAction }: MonthCalendarProps) {
   const today = getSeoulToday();
   const cells = getMonthCells(selectedDate);
   const weeks = Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, (week + 1) * 7));
@@ -54,7 +53,7 @@ export function MonthCalendar({ selectedDate, onSelectDate }: MonthCalendarProps
                       <button
                         type="button"
                         className="calendar-day"
-                        aria-label={`${formatDate(date)} ${weekdays[weekdayIndex]}요일`}
+                        aria-label={`${formatCalendarDate(date)} ${weekdays[weekdayIndex]}요일`}
                         aria-pressed={isSameDate(date, selectedDate)}
                         aria-current={isSameDate(date, today) ? 'date' : undefined}
                         onClick={() => onSelectDate(date)}
@@ -70,7 +69,8 @@ export function MonthCalendar({ selectedDate, onSelectDate }: MonthCalendarProps
         </table>
       </section>
       <section className="calendar-agenda" aria-labelledby="agenda-date">
-        <h2 id="agenda-date" aria-live="polite" aria-atomic="true">{formatDate(selectedDate)} 일정</h2>
+        <h2 id="agenda-date" aria-live="polite" aria-atomic="true">{formatCalendarDate(selectedDate)} 일정</h2>
+        {ddayAction}
       </section>
     </>
   );

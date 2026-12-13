@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { getSeoulToday } from './calendar-date';
+import { DdayForm } from './DdayForm';
 import { MonthCalendar } from './MonthCalendar';
 
 declare global {
@@ -11,15 +12,20 @@ declare global {
 
 const bridgeVersion = 1;
 const exampleDetail = '/ddays/verification';
+const ddayEntryPath = '/dday/new';
 
 function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
 }
 
-function showDetail(path: string) {
+function isChildPage(path: string): boolean {
+  return path === ddayEntryPath || Boolean(getDetailId(path));
+}
+
+function showChildPage(path: string) {
   if (window.location.pathname === path) return;
 
-  if (getDetailId(window.location.pathname)) {
+  if (isChildPage(window.location.pathname)) {
     window.history.replaceState(window.history.state, '', path);
   } else {
     window.history.pushState({ tringDetail: true }, '', path);
@@ -46,15 +52,17 @@ export function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
   const detailId = getDetailId(pathname);
-  const canGoBack = Boolean(detailId);
+  const isDdayEntry = pathname === ddayEntryPath;
+  const canGoBack = isChildPage(pathname);
+  const headingText = isDdayEntry ? '디데이 추가' : detailId ? '디데이 상세 검증' : '트링';
 
   useEffect(() => {
-    document.title = detailId ? '디데이 상세 검증 | 트링' : '트링(TRING)';
+    document.title = canGoBack ? `${headingText} | 트링` : '트링(TRING)';
     if (previousPath.current !== pathname) {
       heading.current?.focus({ preventScroll: true });
       previousPath.current = pathname;
     }
-  }, [detailId, pathname]);
+  }, [canGoBack, headingText, pathname]);
 
   useEffect(() => {
     if (appConnected && window.top === window) {
@@ -83,12 +91,12 @@ export function App() {
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
-        showDetail(message.path);
+        showChildPage(message.path);
         updatePath();
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: message.path }));
       }
 
-      if (canOpenDday && message.type === 'go-back' && getDetailId(window.location.pathname)) {
+      if (canOpenDday && message.type === 'go-back' && isChildPage(window.location.pathname)) {
         goBackToHome();
         updatePath();
       }
@@ -109,8 +117,15 @@ export function App() {
   function openExample(event: MouseEvent<HTMLAnchorElement>) {
     if (!shouldFollowLink(event)) return;
     event.preventDefault();
-    showDetail(exampleDetail);
+    showChildPage(exampleDetail);
     setPathname(exampleDetail);
+  }
+
+  function openDdayEntry(event: MouseEvent<HTMLAnchorElement>) {
+    if (!shouldFollowLink(event)) return;
+    event.preventDefault();
+    showChildPage(ddayEntryPath);
+    setPathname(ddayEntryPath);
   }
 
   function returnHome(event: MouseEvent<HTMLAnchorElement>) {
@@ -122,18 +137,24 @@ export function App() {
 
   return (
     <main className="page">
-      <h1 ref={heading} tabIndex={-1}>{detailId ? '디데이 상세 검증' : '트링'}</h1>
-      {detailId ? (
-        <>
-          <p>{detailId}</p>
-          <a href="/" onClick={returnHome}>홈으로 돌아가기</a>
-        </>
+      <h1 id={isDdayEntry ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1}>{headingText}</h1>
+      {isDdayEntry ? (
+        <DdayForm initialDate={selectedDate} />
+      ) : detailId ? (
+        <p>{detailId}</p>
       ) : (
-        <MonthCalendar selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+        <MonthCalendar
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          ddayAction={<a href={ddayEntryPath} onClick={openDdayEntry}>디데이 추가</a>}
+        />
       )}
+      {canGoBack ? (
+        <a href="/" onClick={returnHome}>{isDdayEntry ? '달력으로 돌아가기' : '홈으로 돌아가기'}</a>
+      ) : null}
       {import.meta.env.DEV ? (
         <footer className="bridge-verification">
-          {!detailId ? <a href={exampleDetail} onClick={openExample}>검증용 디데이 열기</a> : null}
+          {!canGoBack ? <a href={exampleDetail} onClick={openExample}>검증용 디데이 열기</a> : null}
           {appConnected ? <p role="status">앱 연결됨</p> : null}
         </footer>
       ) : null}
