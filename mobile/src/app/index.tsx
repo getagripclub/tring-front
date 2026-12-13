@@ -1,15 +1,72 @@
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { URL } from 'react-native-url-polyfill';
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { appReadyMessage, getDetailId, readWebMessage, sendToWeb } from '../bridge';
 import { getWebUrl } from '../web-url';
 
 const webUrl = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL, URL, __DEV__);
 
 export default function Index() {
   const [loadFailed, setLoadFailed] = useState(false);
+  const webView = useRef<WebView<object>>(null);
+  const canGoBack = useRef(false);
+  const canGoBackInWeb = useRef(false);
+  const bridgeReady = useRef(false);
+  const router = useRouter();
+  const { ddayId } = useLocalSearchParams<{ ddayId?: string }>();
+  const detailPath = typeof ddayId === 'string' ? `/ddays/${ddayId}` : '';
+  const pendingPath = getDetailId(detailPath) ? detailPath : undefined;
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!webView.current) return false;
+
+      if (webUrl && canGoBackInWeb.current) {
+        webView.current.injectJavaScript(sendToWeb(webUrl.origin, { type: 'go-back' }));
+        return true;
+      }
+
+      if (!canGoBack.current) return false;
+      webView.current.goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (webUrl && bridgeReady.current && pendingPath) {
+      webView.current?.injectJavaScript(sendToWeb(webUrl.origin, { type: 'open-dday', path: pendingPath }));
+    }
+  }, [pendingPath]);
+
+  function handleLoadFailure() {
+    canGoBack.current = false;
+    canGoBackInWeb.current = false;
+    bridgeReady.current = false;
+    setLoadFailed(true);
+  }
+
+  function handleWebMessage({ nativeEvent }: WebViewMessageEvent) {
+    if (!webUrl || getWebUrl(nativeEvent.url, URL, __DEV__)?.origin !== webUrl.origin) return;
+
+    const message = readWebMessage(nativeEvent.data);
+    if (message?.type === 'web-ready') {
+      bridgeReady.current = true;
+      const script = pendingPath
+        ? sendToWeb(webUrl.origin, appReadyMessage, { type: 'open-dday', path: pendingPath })
+        : sendToWeb(webUrl.origin, appReadyMessage);
+
+      webView.current?.injectJavaScript(script);
+    } else if (message?.type === 'dday-opened' && bridgeReady.current && message.path === pendingPath) {
+      router.setParams({ ddayId: undefined });
+    } else if (message?.type === 'navigation-state' && bridgeReady.current) {
+      canGoBackInWeb.current = message.canGoBack;
+    }
+  }
 
   function openExternal(url: string) {
     const destination = getWebUrl(url, URL);
@@ -23,7 +80,8 @@ export default function Index() {
   return (
     <SafeAreaView style={styles.screen}>
       {webUrl && !loadFailed ? (
-        <WebView
+        <WebView<object>
+          ref={webView}
           source={{ uri: webUrl.href }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={({ isTopFrame, url }) => {
@@ -32,11 +90,15 @@ export default function Index() {
             return false;
           }}
           onOpenWindow={({ nativeEvent }) => openExternal(nativeEvent.targetUrl)}
+          onNavigationStateChange={(navigation) => {
+            canGoBack.current = navigation.canGoBack;
+          }}
+          onMessage={handleWebMessage}
           mixedContentMode="never"
-          onError={() => setLoadFailed(true)}
-          onHttpError={() => setLoadFailed(true)}
-          onContentProcessDidTerminate={() => setLoadFailed(true)}
-          onRenderProcessGone={() => setLoadFailed(true)}
+          onError={handleLoadFailure}
+          onHttpError={handleLoadFailure}
+          onContentProcessDidTerminate={handleLoadFailure}
+          onRenderProcessGone={handleLoadFailure}
         />
       ) : (
         <View style={styles.notice}>

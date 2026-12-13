@@ -48,3 +48,13 @@ python3 -m http.server --bind 127.0.0.1 --directory "$tring_fixture_dir" 4173
 iOS 시뮬레이터에서 앱을 열어 `TRING WebView`가 표시되는지 확인합니다. Android 에뮬레이터나 USB로 연결한 Android 기기에서는 앱을 열기 전에 `adb reverse tcp:4173 tcp:4173`으로 개발 머신의 포트를 연결합니다. [Android 웹뷰 로컬 서버 가이드](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server)
 
 서버를 중단한 상태에서 앱을 종료한 뒤 다시 열면 연결 실패 안내가 표시됩니다. 서버를 다시 실행하고 **다시 시도**를 눌러 같은 페이지가 열리는지 확인합니다. 검증 순서와 완료 기준은 [TRING 검증 문서](.agents/skills/tring-architecture/references/verification.md)와 [단계별 구현 계획](https://chatgpt.com/space/page_caf7373c87308191a9cf47aa03f8b27f)에서 확인할 수 있습니다.
+
+### 로컬에서 딥링크 확인
+
+`mobile/.env`는 앞 단계의 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 사용합니다. 검증용 정적 서버를 중단하고 같은 포트에 트링 웹을 실행합니다.
+
+```sh
+pnpm --filter tring-web dev --host 127.0.0.1 --port 4173 --strictPort
+```
+
+앱에서 **앱 연결됨**을 확인한 뒤 `tring-dev:///ddays/verification`을 엽니다. 앱을 종료한 상태에서 링크를 열어도 웹이 준비되면 디데이 상세를 표시해야 합니다. Android에서는 상세에서 시스템 뒤로 가기를 한 번 눌러 홈으로 돌아옵니다. HTTPS에 배포할 때는 `/ddays/:id`로 직접 접근해도 웹 앱의 `index.html`을 반환하도록 호스팅을 설정합니다.
