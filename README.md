@@ -22,6 +22,12 @@ pnpm --filter tring-web dev
 
 `pnpm --filter tring-web build`는 타입 검사 후 정적 배포 파일을 `web/dist/`에 만듭니다. `pnpm --filter tring-web preview`로 빌드 결과를 확인할 수 있습니다. 기본색은 `#7654B3`이며 Pretendard Variable은 웹과 같은 출처에서 제공합니다.
 
+### 웹 배포 검증
+
+`VITE_WEB_RELEASE=A pnpm --filter tring-web build` 또는 `VITE_WEB_RELEASE=B pnpm --filter tring-web build`를 실행합니다. 각 빌드는 `web/dist/`를 새로 생성하므로 다음 빌드 전에 이전 결과를 따로 보관합니다.
+
+검증용 HTTPS 주소의 루트에 A를 먼저 배포한 뒤 같은 주소에 B를 배포합니다. 이전 버전은 호스팅 서비스의 배포 이력에 보관하고, 롤백할 때 A를 다시 활성화합니다. `index.html`은 재검증하도록 설정하고, 새 배포의 진입 문서를 공개하기 전에 정적 파일을 업로드합니다. 전환 중 기존 화면이 참조하는 이전 해시 파일도 계속 제공해야 합니다.
+
 ## 모바일 개발
 
 iOS는 Xcode와 CocoaPods, Android는 JDK 21과 Android SDK가 필요합니다. 사용할 플랫폼의 명령으로 개발 빌드를 설치합니다.
@@ -33,4 +39,4 @@ pnpm --filter tring-mobile android
 
 개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 개발용 앱 식별자는 `com.example.tring`, URL 스킴은 `tring-dev`입니다.
 
-웹과 모바일 진입점은 현재 빈 화면입니다. 고정 HTTPS 주소를 웹뷰에 연결하는 작업은 [단계별 구현 계획](https://chatgpt.com/space/page_caf7373c87308191a9cf47aa03f8b27f)에 포함되어 있습니다.
+고정 HTTPS 주소를 웹뷰에 연결하는 작업은 [단계별 구현 계획](https://chatgpt.com/space/page_caf7373c87308191a9cf47aa03f8b27f)에 포함되어 있습니다.
