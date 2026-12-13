@@ -17,6 +17,8 @@
 
 월간 달력의 오늘은 `Asia/Seoul` 기준으로 구한다. 월과 날짜는 연·월·일 값으로 다루며, 월 이동과 요일 계산에는 UTC 달력 연산을 사용한다. [달력 날짜 계산](../../../../web/src/calendar-date.ts)
 
+달력 날짜 칸의 일정 표시와 선택일 목록은 같은 날짜의 항목을 사용한다. 디데이 목록과 달력은 개발용 디데이 예시를 공유하고 같은 상세 주소로 연결한다. 공휴일 예시는 개발 모드에서 표시하며, 백엔드 계약의 `kind`는 일정 종류, `isHoliday`는 공휴일 여부를 나타낸다. 일정 API 연결은 후속 단계다. [월간 달력](../../../../web/src/MonthCalendar.tsx) · [선택일 일정](../../../../web/src/CalendarAgenda.tsx) · [백엔드 일정 모델](https://github.com/getagripclub/tring-backend/blob/main/src/main/kotlin/club/getagrip/dday/schedule/ScheduleModels.kt)
+
 `/dday/new`는 달력에서 고른 날짜를 기준일로 받아 입력과 미리보기를 제공한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 양끝 공백을 제거한 제목의 100자 제한과 `YYYY-MM-DD` 기준일은 백엔드의 디데이 입력 계약에 맞춘다. 폼 값은 화면의 미리보기에만 사용한다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)
 
 `/ddays`와 `/ddays/:id`는 미리보기와 같은 날짜 계산을 사용한다. 목록에서 입력 화면을 열면 서울 기준 오늘을 기준일로 넣는다. Vite 개발 모드에서만 `verification`과 `calendar-review` 예시를 사용한다. 개발 서버에서 해당 상세 주소를 바로 열거나 새로고침해도 동일한 예시를 표시한다. 배포용 빌드에서는 빈 목록과 상세를 찾을 수 없다는 안내를 표시한다. [목록과 상세](../../../../web/src/DdayViews.tsx) · [개발용 예시](../../../../web/src/dday-examples.ts)

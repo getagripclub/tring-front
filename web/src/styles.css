@@ -95,8 +95,30 @@ body {
 }
 
 .calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 3.25rem;
   width: 100%;
+  padding: 0.25rem 0.0625rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.calendar-day-labels {
+  display: grid;
+  max-inline-size: 100%;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.calendar-example-note {
+  margin-block: 0 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
 }
 
 .calendar-day[aria-current='date'] {
@@ -121,14 +143,40 @@ body {
 }
 
 .calendar-agenda {
+  margin-block-start: 1.5rem;
+  padding-block: 1.25rem;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.calendar-agenda-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   column-gap: 0.75rem;
-  margin-block-start: 1.5rem;
-  padding-block: 1.25rem;
-  border-block-start: 1px solid var(--color-border);
+}
+
+.calendar-agenda-list {
+  padding-inline-start: 1.25rem;
+  margin-block: 0.5rem 0;
+}
+
+.page .calendar-agenda-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 3rem;
+  gap: 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.calendar-agenda-kind,
+.calendar-agenda-empty {
+  color: var(--color-muted);
+}
+
+.calendar-agenda-empty {
+  margin-block: 0.5rem 0;
 }
 
 .dday-actions {
@@ -164,10 +212,14 @@ body {
   font-weight: 700;
 }
 
-.dday-card-label {
-  grid-area: 1 / 2 / span 2;
+.dday-card-label,
+.calendar-agenda-dday {
   color: var(--color-primary);
   font-weight: 700;
+}
+
+.dday-card-label {
+  grid-area: 1 / 2 / span 2;
 }
 
 .dday-form {
