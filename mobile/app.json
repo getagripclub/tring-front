@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "트링",
+    "slug": "tring",
+    "version": "0.1.0",
+    "scheme": "tring-dev",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.example.tring"
+    },
+    "android": {
+      "package": "com.example.tring"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client"
+    ]
+  }
+}
