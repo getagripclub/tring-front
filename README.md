@@ -33,4 +33,18 @@ pnpm --filter tring-mobile android
 
 개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 개발용 앱 식별자는 `com.example.tring`, URL 스킴은 `tring-dev`입니다.
 
-웹과 모바일 진입점은 현재 빈 화면입니다. 고정 HTTPS 주소를 웹뷰에 연결하는 작업은 [단계별 구현 계획](https://chatgpt.com/space/page_caf7373c87308191a9cf47aa03f8b27f)에 포함되어 있습니다.
+앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
+
+### 로컬에서 웹뷰 확인
+
+Expo 개발 빌드에서 `mobile/.env`에 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 설정합니다. 서버와 웹뷰 연결을 확인할 간단한 페이지를 로컬에서 실행합니다.
+
+```sh
+tring_fixture_dir=$(mktemp -d)
+printf '%s\n' '<!doctype html><meta charset="utf-8"><h1>TRING WebView</h1>' > "$tring_fixture_dir/index.html"
+python3 -m http.server --bind 127.0.0.1 --directory "$tring_fixture_dir" 4173
+```
+
+iOS 시뮬레이터에서 앱을 열어 `TRING WebView`가 표시되는지 확인합니다. Android 에뮬레이터나 USB로 연결한 Android 기기에서는 앱을 열기 전에 `adb reverse tcp:4173 tcp:4173`으로 개발 머신의 포트를 연결합니다. [Android 웹뷰 로컬 서버 가이드](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server)
+
+서버를 중단한 상태에서 앱을 종료한 뒤 다시 열면 연결 실패 안내가 표시됩니다. 서버를 다시 실행하고 **다시 시도**를 눌러 같은 페이지가 열리는지 확인합니다. 검증 순서와 완료 기준은 [TRING 검증 문서](.agents/skills/tring-architecture/references/verification.md)와 [단계별 구현 계획](https://chatgpt.com/space/page_caf7373c87308191a9cf47aa03f8b27f)에서 확인할 수 있습니다.
