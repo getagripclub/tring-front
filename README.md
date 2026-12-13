@@ -22,6 +22,8 @@ pnpm --filter tring-web dev
 
 `pnpm --filter tring-web build`는 타입 검사 후 정적 배포 파일을 `web/dist/`에 만듭니다. `pnpm --filter tring-web preview`로 빌드 결과를 확인할 수 있습니다. 기본색은 `#7654B3`이며 Pretendard Variable은 웹과 같은 출처에서 제공합니다.
 
+브라우저에서 웹 홈을 열면 서울 기준 오늘이 선택된 월간 달력이 표시됩니다. 이전 달이나 다음 달로 이동하면 그 달의 1일을 선택합니다. 날짜를 고르면 아래 일정 제목에 선택한 날짜가 표시되며, **오늘**을 누르면 현재 날짜로 돌아갑니다.
+
 ## 모바일 개발
 
 iOS는 Xcode와 CocoaPods, Android는 JDK 21과 Android SDK가 필요합니다. 사용할 플랫폼의 명령으로 개발 빌드를 설치합니다.

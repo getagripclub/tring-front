@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
+import { getSeoulToday } from './calendar-date';
+import { MonthCalendar } from './MonthCalendar';
+
 declare global {
   interface Window {
     ReactNativeWebView?: { postMessage(message: string): void };
@@ -38,6 +41,7 @@ function shouldFollowLink(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [selectedDate, setSelectedDate] = useState(getSeoulToday);
   const [appConnected, setAppConnected] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
@@ -125,9 +129,14 @@ export function App() {
           <a href="/" onClick={returnHome}>홈으로 돌아가기</a>
         </>
       ) : (
-        <a href={exampleDetail} onClick={openExample}>검증용 디데이 열기</a>
+        <MonthCalendar selectedDate={selectedDate} onSelectDate={setSelectedDate} />
       )}
-      {appConnected ? <p role="status">앱 연결됨</p> : null}
+      {import.meta.env.DEV ? (
+        <footer className="bridge-verification">
+          {!detailId ? <a href={exampleDetail} onClick={openExample}>검증용 디데이 열기</a> : null}
+          {appConnected ? <p role="status">앱 연결됨</p> : null}
+        </footer>
+      ) : null}
     </main>
   );
 }

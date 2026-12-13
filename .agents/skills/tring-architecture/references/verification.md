@@ -9,9 +9,19 @@
 | `pnpm -r typecheck`                                                    | 웹과 앱의 TypeScript 검사                   |
 | `node --test mobile/tests/web-url.test.mjs`                            | 모드별 허용 URL과 잘못된 주소 거부 검사     |
 | `node --test mobile/tests/bridge.test.mjs`                             | 브리지 메시지, 딥링크 경로, 출처·프레임 검사 |
+| `node --test web/tests/calendar.test.mjs`                             | 서울 날짜 경계와 월 이동, 달력 날짜 배치 검사 |
 | `pnpm --filter tring-web build`                                        | 웹 타입 검사와 `web/dist/` 정적 산출물 생성 |
 | `pnpm --filter tring-web preview`                                      | 웹 빌드 산출물을 브라우저에서 확인          |
 | `pnpm --filter tring-mobile ios`, `pnpm --filter tring-mobile android` | 플랫폼별 개발 빌드를 설치하고 앱에서 확인   |
+
+## 월간 달력 검증
+
+- 브라우저와 개발 빌드에서 웹 홈을 열면 서울 기준 현재 월과 오늘이 표시되고, 오늘이 선택되어 있어야 한다. 달력은 일요일부터 7개 요일 열로 표시한다.
+- 날짜를 고르면 일정 제목과 선택 표시가 함께 바뀐다. 이전 달과 다음 달을 눌러 연도가 바뀌는 월을 오갈 때 각 월의 1일이 선택된다. **오늘**을 누르면 서울 기준 오늘로 돌아간다.
+- 키보드로 날짜를 선택하고, `aria-pressed`는 선택한 날짜를, `aria-current="date"`는 오늘 날짜를 나타내는지 확인한다. 작은 화면에서는 달력과 조작 버튼을 가로로 스크롤하지 않고 사용할 수 있어야 한다.
+- 개발 빌드에서 디데이 검증 상세를 연 뒤 홈으로 돌아오면 이전에 선택한 월과 날짜가 표시되어야 한다.
+
+360px 브라우저에서 서울 기준 오늘, 키보드로 날짜 선택, 12월과 1월 사이 월 이동, 오늘 복귀와 상세에서 선택 유지 여부를 확인했다. iPhone 17 시뮬레이터와 Android 에뮬레이터에서 같은 달력 조작을 확인했다. 날짜 테스트 7개는 UTC와 미국 서부 시간대에서 각각 통과했다.
 
 ## 배포 전 WebView 검증
 
