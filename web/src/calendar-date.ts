@@ -10,10 +10,14 @@ const seoulDateFormatter = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
 });
 
-function utcDate(year: number, monthIndex: number, day: number): Date {
+export function utcDate(year: number, monthIndex: number, day: number): Date {
   const date = new Date(0);
   date.setUTCFullYear(year, monthIndex, day);
   return date;
+}
+
+export function formatCalendarDate({ year, month, day }: CalendarDate): string {
+  return `${year}년 ${month}월 ${day}일`;
 }
 
 export function getSeoulToday(now = new Date()): CalendarDate {
