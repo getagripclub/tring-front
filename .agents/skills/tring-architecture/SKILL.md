@@ -9,6 +9,7 @@ description: TRING(tring-front)의 Vite 웹과 Expo 앱의 책임, WebView 배�
 
 - 진입점, 패키지 책임, WebView 도입 계획이나 배포 경계는 [구조 문서](references/overview.md)를 확인한다.
 - 실행 명령, 단계별 완료 기준, 브라우저와 기기에서 확인할 항목은 [검증 문서](references/verification.md)를 확인한다.
+- 커밋 메시지와 변경 범위는 [커밋 규칙](references/commits.md)을 따른다.
 
 문서의 현재 상태를 해당 코드와 패키지 설정에 대조한다. 책임, 동작, 검증 방법이 바뀌면 관련 문서를 함께 갱신한다. 계획된 기능은 구현 여부와 실제 기기 검증 결과를 각각 기록한다.
 
