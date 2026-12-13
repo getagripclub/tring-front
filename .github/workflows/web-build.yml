@@ -1,0 +1,35 @@
+name: Web verification builds
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        version: [A, B]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter tring-web build
+        env:
+          VITE_WEB_RELEASE: ${{ matrix.version }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tring-web-${{ matrix.version }}-${{ github.sha }}
+          path: web/dist
+          if-no-files-found: error

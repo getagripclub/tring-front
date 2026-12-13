@@ -24,7 +24,7 @@ pnpm --filter tring-web dev
 
 ### 웹 배포 검증
 
-`VITE_WEB_RELEASE=A pnpm --filter tring-web build` 또는 `VITE_WEB_RELEASE=B pnpm --filter tring-web build`를 실행합니다. 각 빌드는 `web/dist/`를 새로 생성하므로 다음 빌드 전에 이전 결과를 따로 보관합니다.
+GitHub Actions의 **Web verification builds**에서 같은 커밋의 A·B 배포 파일을 내려받을 수 있습니다. 로컬에서 만들 때는 `VITE_WEB_RELEASE=A pnpm --filter tring-web build` 또는 `VITE_WEB_RELEASE=B pnpm --filter tring-web build`를 실행합니다. 각 빌드는 `web/dist/`를 새로 생성하므로 다음 빌드 전에 이전 결과를 따로 보관합니다.
 
 검증용 HTTPS 주소의 루트에 A를 먼저 배포한 뒤 같은 주소에 B를 배포합니다. 이전 버전은 호스팅 서비스의 배포 이력에 보관하고, 롤백할 때 A를 다시 활성화합니다. `index.html`은 재검증하도록 설정하고, 새 배포의 진입 문서를 공개하기 전에 정적 파일을 업로드합니다. 전환 중 기존 화면이 참조하는 이전 해시 파일도 계속 제공해야 합니다.
 
