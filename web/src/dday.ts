@@ -1,5 +1,7 @@
 import { utcDate, type CalendarDate } from './calendar-date.ts';
 
+export type Dday = { id: string; name: string; date: CalendarDate };
+
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
 
 export function parseDdayDate(value: string): CalendarDate | null {
