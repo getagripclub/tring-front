@@ -1,7 +1,7 @@
 import type { MouseEventHandler } from 'react';
 
 import { formatCalendarDate, formatIsoCalendarDate, type CalendarDate } from './calendar-date';
-import { formatDdayLabel, type Dday } from './dday';
+import { formatDdayLabel, getDdayDetailPath, type Dday } from './dday';
 
 type DdayListProps = {
   entries: readonly Dday[];
@@ -26,7 +26,7 @@ export function DdayList({ entries, today, entryPath, onNavigate }: DdayListProp
         <ul className="dday-list">
           {entries.map((entry) => (
             <li key={entry.id}>
-              <a className="dday-card" href={`/ddays/${entry.id}`} onClick={onNavigate}>
+              <a className="dday-card" href={getDdayDetailPath(entry.id)} onClick={onNavigate}>
                 <span className="dday-card-name">{entry.name}</span>
                 <DdayDate date={entry.date} today={today} />
               </a>

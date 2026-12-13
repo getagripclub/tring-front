@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { getSeoulToday } from './calendar-date';
+import { holidayExamples } from './calendar-holidays';
 import { DdayForm } from './DdayForm';
 import { DdayDetail, DdayList } from './DdayViews';
 import { ddayExamples } from './dday-examples';
@@ -172,6 +173,9 @@ export function App() {
         <MonthCalendar
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
+          onNavigate={navigate}
+          ddays={ddayExamples}
+          holidays={holidayExamples}
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
               <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
