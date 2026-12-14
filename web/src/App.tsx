@@ -25,17 +25,25 @@ function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
 }
 
+function getEditParent(path: string): string | undefined {
+  const detail = path.endsWith('/edit') ? path.slice(0, -5) : '';
+  return getDetailId(detail) ? detail : undefined;
+}
+
 function isFormOrDetail(path: string): boolean {
-  return path === ddayEntryPath || Boolean(getDetailId(path));
+  return path === ddayEntryPath || Boolean(getDetailId(path) || getEditParent(path));
 }
 
 function getStackParent() {
   const parent: unknown = window.history.state?.tringParent;
+  if (typeof parent === 'string' && parent === getEditParent(window.location.pathname)) return parent;
   if (parent === calendarPath || parent === ddayListPath) return parent;
   if (window.history.state?.tringDetail === true) return calendarPath;
 }
 
 function getBackPath(path: string): string | undefined {
+  const editParent = getEditParent(path);
+  if (editParent) return editParent;
   if (path === ddayListPath) return calendarPath;
   if (path === ddayEntryPath) return getStackParent() ?? calendarPath;
   if (getDetailId(path)) return getStackParent() ?? ddayListPath;
@@ -45,7 +53,9 @@ function showPage(path: string) {
   if (window.location.pathname === path) return;
 
   const current = window.location.pathname;
-  if (isFormOrDetail(current)) {
+  if (getEditParent(path) === current) {
+    window.history.pushState({ tringParent: current }, '', path);
+  } else if (isFormOrDetail(current)) {
     window.history.replaceState(window.history.state, '', path);
   } else {
     const tringParent = current === ddayListPath ? ddayListPath : calendarPath;
@@ -78,16 +88,23 @@ export function App() {
   const [appConnected, setAppConnected] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
-  const detailId = getDetailId(pathname);
+  const editParent = getEditParent(pathname);
+  const detailId = getDetailId(editParent ?? pathname);
   const entryId = import.meta.env.DEV && detailId ? resolveExampleId(detailId).toLowerCase() : '';
   const canLoadDetail = isDdayId(entryId);
-  const detail = useQuery({ ...ddayQuery(entryId), enabled: canLoadDetail, select: toDday });
+  const detail = useQuery({
+    ...ddayQuery(entryId), enabled: canLoadDetail, select: toDday,
+    refetchOnWindowFocus: !editParent,
+    refetchOnReconnect: !editParent,
+  });
   const isMissingDetail = !canLoadDetail || (detail.error instanceof ApiError && detail.error.status === 404);
   const isDdayList = pathname === ddayListPath;
   const isDdayEntry = pathname === ddayEntryPath;
+  const isForm = isDdayEntry || Boolean(editParent);
   const backPath = getBackPath(pathname);
   const canGoBack = Boolean(backPath);
-  const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' : detail.data?.name ?? '디데이 상세') :
+  const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
+    editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
     isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링';
 
   useEffect(() => {
@@ -111,7 +128,7 @@ export function App() {
     window.scrollTo(0, destination?.scrollY ?? 0);
 
     if (!(isFormOrDetail(pathname) || isFormOrDetail(previous)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const entering = isFormOrDetail(pathname);
+    const entering = isFormOrDetail(pathname) && getEditParent(previous) !== pathname;
     const transition = heading.current?.closest('main')?.animate([
       { opacity: 0.55, transform: `translateX(${entering ? 18 : -14}px)` },
       { opacity: 1, transform: 'translateX(0)' },
@@ -134,8 +151,14 @@ export function App() {
   useEffect(() => {
     const bridge = window.top === window ? window.ReactNativeWebView : undefined;
     let canOpenDday = false;
+    let pendingDetail: string | undefined;
 
     function updatePath() {
+      if (pendingDetail && !getEditParent(window.location.pathname)) {
+        showPage(pendingDetail);
+        bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: pendingDetail }));
+        pendingDetail = undefined;
+      }
       setPathname(window.location.pathname);
     }
 
@@ -152,6 +175,12 @@ export function App() {
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
+        // 수정 화면을 먼저 닫아 같은 상세가 방문 기록에 두 번 남지 않게 한다.
+        if (getEditParent(window.location.pathname) && getStackParent()) {
+          if (!pendingDetail) window.history.back();
+          pendingDetail = message.path;
+          return;
+        }
         showPage(message.path);
         updatePath();
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: message.path }));
@@ -184,7 +213,7 @@ export function App() {
   }
 
   function handleSaved(entry: Dday) {
-    if (window.location.pathname !== ddayEntryPath) return;
+    if (window.location.pathname !== pathname) return;
     if (backPath === calendarPath) setSelectedDate(entry.date);
     setSavedId(entry.id);
     goBackOnePage();
@@ -199,11 +228,11 @@ export function App() {
   }
 
   const today = getSeoulToday();
-  const backLinkText = backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
+  const backLinkText = editParent ? '취소' : backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
     detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
 
   return (
-    <main className={`page${isDdayList ? ' dday-index' : detailId ? ' dday-detail' : isDdayEntry ? ' dday-entry' : ' calendar-page'}`}>
+    <main className={`page${isDdayList ? ' dday-index' : isForm ? ' dday-entry' : detailId ? ' dday-detail' : ' calendar-page'}`}>
       {backPath ? (
         <nav className="dday-nav" aria-label="디데이">
           <a className="dday-back" href={backPath} onClick={goBack}>
@@ -217,9 +246,17 @@ export function App() {
               <span aria-hidden="true">+</span>디데이 추가
             </a>
           ) : null}
+          {import.meta.env.DEV && detailId && !editParent && detail.isSuccess ? (
+            <a className="dday-edit" href={`${pathname}/edit`} onClick={navigate}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                <path d="M4 16 17 3l4 4L8 20l-5 1 1-5ZM14 6l4 4" />
+              </svg>
+              수정
+            </a>
+          ) : null}
         </nav>
       ) : null}
-      <h1 id={isDdayEntry ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1} aria-live={detailId ? 'polite' : undefined}>
+      <h1 id={isForm ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1} aria-live={detailId ? 'polite' : undefined}>
         {headingText}
       </h1>
       {isDdayEntry ? (
@@ -233,8 +270,13 @@ export function App() {
           <p className="dday-notice" role="status">디데이를 불러오는 중입니다.</p>
         ) : detail.isError ? (
           <DdayRetry message="디데이를 불러오지 못했습니다." retry={() => detail.refetch()} />
+        ) : editParent ? (
+          <DdayForm key={entryId} existing={detail.data} initialDate={detail.data.date} onSaved={handleSaved} />
         ) : (
-          <DdayDetail entry={detail.data} today={today} />
+          <>
+            <DdayDetail entry={detail.data} today={today} />
+            {savedId === entryId ? <p className="dday-updated" role="status">수정했습니다.</p> : null}
+          </>
         )
       ) : (
         <MonthCalendar

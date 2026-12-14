@@ -4,7 +4,7 @@ import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-qu
 import { getResponse } from 'msw';
 
 import { createHandlers } from '../mocks/handlers.ts';
-import { ApiError, collectDdays, createDdayMutation, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
+import { ApiError, collectDdays, saveDdayMutation, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
 import { isDdayId } from '../src/dday.ts';
 import { resolveExampleId } from '../src/dday-examples.ts';
 
@@ -147,7 +147,7 @@ test('등록한 디데이 한 건을 월간·목록·상세로 다시 읽고 서
   const list = ddayListQuery();
   await client.fetchQuery(month);
   await client.fetchInfiniteQuery(list);
-  const create = new MutationObserver(client, createDdayMutation());
+  const create = new MutationObserver(client, saveDdayMutation());
   const saved = await create.mutate({ name: '  시험  ', date: '2026-12-18' });
   assert.equal((await fetch.mock.calls.at(-1).result).status, 201);
   assert.ok(isDdayId(saved.id));
@@ -167,10 +167,62 @@ test('등록한 디데이 한 건을 월간·목록·상세로 다시 읽고 서
   assert.equal((await reset.json()).totalElements, 2);
 });
 
+test('12월에서 1월로 옮기면 두 달과 목록·상세가 갱신되고 ID와 생성 시각은 유지된다', async (t) => {
+  const client = setup(t);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T15:00:00.123Z') });
+  const december = scheduleQuery({ year: 2026, month: 12 });
+  const january = scheduleQuery({ year: 2027, month: 1 });
+  const list = ddayListQuery();
+  const id = resolveExampleId('calendar-review');
+  const detail = ddayQuery(id);
+  const original = await client.fetchQuery(detail);
+  await client.fetchQuery(december);
+  await client.fetchQuery(january);
+  await client.fetchInfiniteQuery(list);
+  const update = new MutationObserver(client, saveDdayMutation(toDday(original)));
+  const saved = await update.mutate({ name: '  시험  ', date: '2027-01-08' });
+  assert.deepEqual(saved, {
+    id, name: '시험', date: '2027-01-08', days: 25,
+    createdAt: original.createdAt, updatedAt: '2026-12-14T00:00:00.123+09:00',
+  });
+  assert.deepEqual(client.getQueryData(detail.queryKey), saved);
+  assert.equal(client.getQueryData(december.queryKey).ddays.length, 0);
+  assert.equal(client.getQueryData(december.queryKey).holidays.length, 2);
+  assert.deepEqual(client.getQueryData(january.queryKey).ddays.filter((item) => item.id === id), [saved]);
+  assert.deepEqual(await request('/schedules?year=2026&month=12'), client.getQueryData(december.queryKey));
+  assert.deepEqual(await request('/schedules?year=2027&month=1'), client.getQueryData(january.queryKey));
+  assert.deepEqual(await request(`/ddays/${id}`), saved);
+  assert.deepEqual(client.getQueryData(list.queryKey).pages[0].content[1], saved);
+  t.mock.timers.tick(1000);
+  const again = new MutationObserver(client, saveDdayMutation(toDday(saved)));
+  const renamed = await again.mutate({ name: '기말시험', date: saved.date });
+  assert.equal(renamed.name, '기말시험');
+  assert.equal(renamed.createdAt, original.createdAt);
+  assert.notEqual(renamed.updatedAt, saved.updatedAt);
+  assert.deepEqual(client.getQueryData(january.queryKey).ddays.filter((item) => item.id === id), [renamed]);
+});
+
+test('수정은 제목과 날짜를 모두 검증하고 없는 UUID를 구분한다', async (t) => {
+  const client = setup(t);
+  const original = await client.fetchQuery(ddayQuery(resolveExampleId('verification')));
+  const update = new MutationObserver(client, saveDdayMutation(toDday(original)));
+  for (const input of [
+    { name: '시험' }, { date: '2026-12-18' }, { name: ' ', date: '2026-12-18' },
+    { name: '시험', date: '2101-01-01' }, { name: '시험', date: '1900-02-29' },
+  ]) {
+    await assert.rejects(update.mutate(input), { status: 400 });
+  }
+  assert.deepEqual(await request(`/ddays/${original.id}`), original);
+  const missing = new MutationObserver(client, saveDdayMutation({
+    ...toDday(original), id: '00000000-0000-4000-8000-000000000000',
+  }));
+  await assert.rejects(missing.mutate({ name: '시험', date: '2026-12-18' }), { status: 404 });
+});
+
 test('등록 요청이 실패하면 자동으로 다시 보내지 않는다', async (t) => {
   const client = setup(t);
   fetch.mock.mockImplementationOnce(async () => Response.json({ error: 'unavailable' }, { status: 503 }));
-  const create = new MutationObserver(client, createDdayMutation());
+  const create = new MutationObserver(client, saveDdayMutation());
   const input = { name: '시험', date: '2026-12-18' };
   await assert.rejects(create.mutate(input), { status: 503 });
   assert.equal(fetch.mock.callCount(), 1);
@@ -180,7 +232,7 @@ test('등록 요청이 실패하면 자동으로 다시 보내지 않는다', as
 
 test('공백, 너무 긴 제목과 잘못된 기준일로는 디데이를 추가할 수 없다', async (t) => {
   const client = setup(t);
-  const create = new MutationObserver(client, createDdayMutation());
+  const create = new MutationObserver(client, saveDdayMutation());
   for (const input of [
     { name: '   ', date: '2000-02-29' }, { name: '가'.repeat(101), date: '2000-02-29' },
     ...['', '1899-12-31', '2101-01-01', '1900-02-29', '2100-02-29'].map((date) => ({ name: '시험', date })),

@@ -27,6 +27,21 @@ function badRequest(error: string) {
   return HttpResponse.json({ error }, { status: 400 });
 }
 
+function seoulTimestamp() {
+  return new Date(Date.now() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
+}
+
+async function readDday(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return badRequest('request body is required');
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const date = typeof body.date === 'string' ? parseDdayDate(body.date) : null;
+  if (!name) return badRequest('name is required');
+  if (name.length > maxDdayNameLength) return badRequest(`name must be at most ${maxDdayNameLength} characters`);
+  if (!date || !isCalendarMonth(date)) return badRequest('date must be between 1900-01-01 and 2100-12-31');
+  return { name, date };
+}
+
 export function createHandlers() {
   const ddays = ddayExamples.map((dday) => ({ ...dday, createdAt: seedTime, updatedAt: seedTime }));
 
@@ -34,20 +49,29 @@ export function createHandlers() {
     return ddays.map(toResponse).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   }
 
+  function findDday(id: string) {
+    if (!isDdayId(id)) return badRequest('id must be a UUID');
+    return ddays.find((entry) => entry.id === id.toLowerCase()) ??
+      HttpResponse.json({ error: 'D-Day was not found' }, { status: 404 });
+  }
+
   return [
     http.post('/ddays', async ({ request }) => {
-      const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object') return badRequest('request body is required');
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      const date = typeof body.date === 'string' ? parseDdayDate(body.date) : null;
-      if (!name) return badRequest('name is required');
-      if (name.length > maxDdayNameLength) return badRequest(`name must be at most ${maxDdayNameLength} characters`);
-      if (!date || !isCalendarMonth(date)) return badRequest('date must be between 1900-01-01 and 2100-12-31');
-
-      const now = new Date(Date.now() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
-      const entry = { id: crypto.randomUUID(), name, date, createdAt: now, updatedAt: now };
+      const input = await readDday(request);
+      if (input instanceof Response) return input;
+      const now = seoulTimestamp();
+      const entry = { id: crypto.randomUUID(), ...input, createdAt: now, updatedAt: now };
       ddays.push(entry);
       return HttpResponse.json(toResponse(entry), { ...jsonOptions, status: 201 });
+    }),
+
+    http.put('/ddays/:id', async ({ params, request }) => {
+      const input = await readDday(request);
+      if (input instanceof Response) return input;
+      const entry = findDday(String(params.id));
+      if (entry instanceof Response) return entry;
+      Object.assign(entry, input, { updatedAt: seoulTimestamp() });
+      return HttpResponse.json(toResponse(entry), jsonOptions);
     }),
 
     http.get('/schedules', ({ request }) => {
@@ -90,11 +114,9 @@ export function createHandlers() {
     }),
 
     http.get('/ddays/:id', ({ params }) => {
-      const id = String(params.id).toLowerCase();
-      if (!isDdayId(id)) return badRequest('id must be a UUID');
-      const dday = ddays.find((entry) => entry.id === id);
-      if (!dday) return HttpResponse.json({ error: 'D-Day was not found' }, { status: 404 });
-      return HttpResponse.json(toResponse(dday), jsonOptions);
+      const entry = findDday(String(params.id));
+      if (entry instanceof Response) return entry;
+      return HttpResponse.json(toResponse(entry), jsonOptions);
     }),
   ];
 }
