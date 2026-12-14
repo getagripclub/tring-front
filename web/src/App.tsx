@@ -6,7 +6,7 @@ import { getSeoulToday } from './calendar-date';
 import { isDdayId } from './dday';
 import { DdayForm } from './DdayForm';
 import { DdayDetail, DdayList, DdayRetry } from './DdayViews';
-import { ddayExamples, holidayExamples, resolveExampleId } from './dday-examples';
+import { resolveExampleId } from './dday-examples';
 import { MonthCalendar } from './MonthCalendar';
 
 declare global {
@@ -20,8 +20,6 @@ const calendarPath = '/';
 const ddayListPath = '/ddays';
 const exampleDetail = '/ddays/verification';
 const ddayEntryPath = '/dday/new';
-const ddays = import.meta.env.DEV ? ddayExamples : [];
-const holidays = import.meta.env.DEV ? holidayExamples : [];
 
 function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
@@ -188,7 +186,7 @@ export function App() {
     detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
 
   return (
-    <main className={`page${isDdayList ? ' dday-index' : detailId ? ' dday-detail' : ''}`}>
+    <main className={`page${isDdayList ? ' dday-index' : detailId ? ' dday-detail' : isDdayEntry ? '' : ' calendar-page'}`}>
       {backPath && !isDdayEntry ? (
         <nav className="dday-nav" aria-label="디데이">
           <a className="dday-back" href={backPath} onClick={goBack}>
@@ -226,12 +224,12 @@ export function App() {
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           onNavigate={navigate}
-          ddays={ddays}
-          holidays={holidays}
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
               <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
-              <a href={ddayEntryPath} onClick={navigate}>디데이 추가</a>
+              <a className="dday-add" href={ddayEntryPath} onClick={navigate}>
+                <span aria-hidden="true">+</span>디데이 추가
+              </a>
             </nav>
           }
         />

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { getResponse } from 'msw';
 
 import { createHandlers } from '../mocks/handlers.ts';
-import { ApiError, collectDdays, ddayListQuery, ddayQuery, request, scheduleQuery, toDday } from '../src/api.ts';
+import { ApiError, collectDdays, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
 import { resolveExampleId } from '../src/dday-examples.ts';
 
 function setup(t) {
@@ -51,6 +51,45 @@ test('월간 일정, 목록, 상세가 같은 날짜와 UUID를 반환한다', a
   assert.deepEqual(await client.fetchQuery(scheduleQuery({ year: 2027, month: 2 })), {
     year: 2027, month: 2, ddays: [], holidays: [],
   });
+});
+
+test('같은 날짜의 디데이와 휴일은 한 묶음으로 읽고 월이 어긋난 항목을 거부한다', async (t) => {
+  const client = setup(t);
+  const month = await client.fetchQuery(scheduleQuery({ year: 2026, month: 12 }));
+  const days = groupSchedules(month);
+  assert.equal(days.get(1).ddays[0].id, resolveExampleId('calendar-review'));
+  assert.equal(days.get(1).holidays[0].name, '예시 기념일');
+  assert.equal(days.get(2), undefined);
+  assert.equal(days.get(3).holidays[0].isHoliday, true);
+  assert.throws(() => groupSchedules({ ...month, month: 11 }));
+});
+
+test('지원 범위 밖 일정은 요청하지 않는다', async (t) => {
+  const client = setup(t);
+  await assert.rejects(client.fetchQuery(scheduleQuery({ year: 1899, month: 12 })));
+  await assert.rejects(client.fetchQuery(scheduleQuery({ year: 2101, month: 1 })));
+  assert.equal(fetch.mock.callCount(), 0);
+  await client.fetchQuery(scheduleQuery({ year: 1900, month: 1 }));
+  await client.fetchQuery(scheduleQuery({ year: 2100, month: 12 }));
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('월을 바꾸면 이전 요청을 취소하고 뒤늦은 응답은 현재 일정에 반영하지 않는다', async (t) => {
+  const client = setup(t);
+  const december = scheduleQuery({ year: 2026, month: 12 });
+  const january = scheduleQuery({ year: 2027, month: 1 });
+  const delayed = Promise.withResolvers();
+  fetch.mock.mockImplementationOnce(() => delayed.promise);
+  const observer = new QueryObserver(client, december);
+  t.after(observer.subscribe(() => {}));
+  const signal = fetch.mock.calls[0].arguments[1].signal;
+  observer.setOptions(january);
+  assert.equal(signal.aborted, true);
+  await client.fetchQuery(january);
+  delayed.resolve(Response.json({ year: 2026, month: 12, ddays: [], holidays: [] }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(observer.getCurrentResult().data.ddays[0].id, resolveExampleId('verification'));
+  assert.equal(client.getQueryData(december.queryKey), undefined);
 });
 
 test('디데이 날짜 차이를 서울 자정마다 다시 계산한다', async (t) => {

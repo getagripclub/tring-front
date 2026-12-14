@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
 
-import type { CalendarMonth } from './calendar-date';
+import { isCalendarMonth, type CalendarDate, type CalendarMonth } from './calendar-date.ts';
 import type { CalendarHoliday } from './calendar-holidays';
 import { parseDdayDate, type Dday } from './dday.ts';
 
@@ -48,8 +48,34 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
 export function scheduleQuery({ year, month }: CalendarMonth) {
   return queryOptions({
     queryKey: ['schedules', year, month],
-    queryFn: ({ signal }) => request<ScheduleResponse>(`/schedules?year=${year}&month=${month}`, { signal }),
+    queryFn: async ({ signal }) => {
+      if (!isCalendarMonth({ year, month })) throw new Error('달력에서 지원하지 않는 월입니다.');
+      const schedule = await request<ScheduleResponse>(`/schedules?year=${year}&month=${month}`, { signal });
+      if (schedule.year !== year || schedule.month !== month) throw new Error('요청한 월과 일정이 일치하지 않습니다.');
+      return schedule;
+    },
   });
+}
+
+export function groupSchedules({ year, month, ddays, holidays }: ScheduleResponse) {
+  const days = new Map<number, { ddays: Dday[]; holidays: CalendarHoliday[] }>();
+  function itemsFor(date: CalendarDate) {
+    if (date.year !== year || date.month !== month) throw new Error('일정 날짜가 잘못되었습니다.');
+    const items = days.get(date.day) ?? { ddays: [], holidays: [] };
+    days.set(date.day, items);
+    return items;
+  }
+
+  for (const item of ddays) {
+    const dday = toDday(item);
+    itemsFor(dday.date).ddays.push(dday);
+  }
+  for (const item of holidays) {
+    const date = parseDdayDate(item.date);
+    if (!date) throw new Error('특일 날짜를 읽을 수 없습니다.');
+    itemsFor(date).holidays.push({ ...item, date });
+  }
+  return days;
 }
 
 export function toDday(item: DdayResponse): Dday {

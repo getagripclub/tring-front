@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getMonthCells, getSeoulToday, shiftMonth } from '../src/calendar-date.ts';
+import { getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth } from '../src/calendar-date.ts';
+import { countMarkers, getHolidayLabel } from '../src/calendar-holidays.ts';
 
 test('uses Seoul midnight for the transition to a new year', () => {
   assert.deepEqual(getSeoulToday(new Date('2024-12-31T14:59:59.999Z')), { year: 2024, month: 12, day: 31 });
@@ -21,6 +22,34 @@ test('moves across January and December in either direction', () => {
 
   assert.deepEqual(shiftMonth(december, 1), january);
   assert.deepEqual(shiftMonth(january, -1), december);
+});
+
+test('1900년 1월과 2100년 12월은 포함하고 그 밖의 월은 허용하지 않는다', () => {
+  const start = { year: 1900, month: 1 };
+  const end = { year: 2100, month: 12 };
+  assert.deepEqual(shiftMonth({ year: 1900, month: 2 }, -1), start);
+  assert.deepEqual(shiftMonth({ year: 2100, month: 11 }, 1), end);
+  assert.equal(shiftMonth(start, -1), null);
+  assert.equal(shiftMonth(end, 1), null);
+  assert.equal(isCalendarMonth({ year: 1900, month: 0 }), false);
+  assert.equal(isCalendarMonth({ year: 2100, month: 13 }), false);
+  for (const [year, count] of [[1900, 28], [2000, 29], [2100, 28]]) {
+    assert.equal(getMonthCells({ year, month: 2 }).filter(Boolean).length, count);
+  }
+});
+
+test('국경일과 기념일은 쉬는 날인지와 구분해 집계한다', () => {
+  const holidays = [
+    { kind: 'national', isHoliday: true },
+    { kind: 'anniversary', isHoliday: false },
+    { kind: 'anniversary', isHoliday: true },
+    { kind: 'rest', isHoliday: true },
+    { kind: 'rest', isHoliday: false },
+  ];
+  assert.deepEqual(holidays.map(getHolidayLabel), ['국경일 · 공휴일', '기념일', '기념일 · 공휴일', '공휴일', '휴무일']);
+  assert.deepEqual(Object.fromEntries(countMarkers(2, holidays)), {
+    dday: 2, national: 1, anniversary: 2, holiday: 3, rest: 1,
+  });
 });
 
 test('moves into February from either adjacent month', () => {
