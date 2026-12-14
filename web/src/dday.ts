@@ -28,8 +28,12 @@ function getUtcTime({ year, month, day }: CalendarDate): number {
   return utcDate(year, month - 1, day).getTime();
 }
 
+export function getDdayDays(targetDate: CalendarDate, today: CalendarDate): number {
+  return (getUtcTime(targetDate) - getUtcTime(today)) / millisecondsPerDay;
+}
+
 export function formatDdayLabel(targetDate: CalendarDate, today: CalendarDate): string {
-  const days = (getUtcTime(targetDate) - getUtcTime(today)) / millisecondsPerDay;
+  const days = getDdayDays(targetDate, today);
   if (days === 0) return 'D-Day';
   return days > 0 ? `D−${days}` : `D+${-days}`;
 }

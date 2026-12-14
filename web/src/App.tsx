@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { getSeoulToday } from './calendar-date';
-import { holidayExamples } from './calendar-holidays';
 import { DdayForm } from './DdayForm';
 import { DdayDetail, DdayList } from './DdayViews';
-import { ddayExamples } from './dday-examples';
+import { ddayExamples, holidayExamples, resolveExampleId } from './dday-examples';
 import { MonthCalendar } from './MonthCalendar';
 
 declare global {
@@ -18,6 +17,8 @@ const calendarPath = '/';
 const ddayListPath = '/ddays';
 const exampleDetail = '/ddays/verification';
 const ddayEntryPath = '/dday/new';
+const ddays = import.meta.env.DEV ? ddayExamples : [];
+const holidays = import.meta.env.DEV ? holidayExamples : [];
 
 function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
@@ -74,7 +75,8 @@ export function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
   const detailId = getDetailId(pathname);
-  const detail = ddayExamples.find(({ id }) => id === detailId);
+  const entryId = import.meta.env.DEV && detailId ? resolveExampleId(detailId) : detailId;
+  const detail = ddays.find(({ id }) => id === entryId);
   const isMissingDetail = Boolean(detailId) && !detail;
   const isDdayList = pathname === ddayListPath;
   const isDdayEntry = pathname === ddayEntryPath;
@@ -165,7 +167,7 @@ export function App() {
       {isDdayEntry ? (
         <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} />
       ) : isDdayList ? (
-        <DdayList entries={ddayExamples} today={today} entryPath={ddayEntryPath} onNavigate={navigate} />
+        <DdayList entries={ddays} today={today} entryPath={ddayEntryPath} onNavigate={navigate} />
       ) : detailId ? (
         detail ? <DdayDetail entry={detail} today={today} /> :
           backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
@@ -174,8 +176,8 @@ export function App() {
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           onNavigate={navigate}
-          ddays={ddayExamples}
-          holidays={holidayExamples}
+          ddays={ddays}
+          holidays={holidays}
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
               <a href={ddayListPath} onClick={navigate}>디데이 목록</a>

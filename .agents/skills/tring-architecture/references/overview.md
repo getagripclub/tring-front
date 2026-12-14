@@ -21,4 +21,10 @@
 
 `/dday/new`는 달력에서 고른 날짜를 기준일로 받아 입력과 미리보기를 제공한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 양끝 공백을 제거한 제목의 100자 제한과 `YYYY-MM-DD` 기준일은 백엔드의 디데이 입력 계약에 맞춘다. 폼 값은 화면의 미리보기에만 사용한다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)
 
-`/ddays`와 `/ddays/:id`는 미리보기와 같은 날짜 계산을 사용한다. 목록에서 입력 화면을 열면 서울 기준 오늘을 기준일로 넣는다. Vite 개발 모드에서만 `verification`과 `calendar-review` 예시를 사용한다. 개발 서버에서 해당 상세 주소를 바로 열거나 새로고침해도 동일한 예시를 표시한다. 배포용 빌드에서는 빈 목록과 상세를 찾을 수 없다는 안내를 표시한다. [목록과 상세](../../../../web/src/DdayViews.tsx) · [개발용 예시](../../../../web/src/dday-examples.ts)
+`/ddays`와 `/ddays/:id`는 미리보기와 같은 날짜 계산을 사용한다. 목록에서 입력 화면을 열면 서울 기준 오늘을 기준일로 넣는다. 개발 모드의 달력과 목록은 공통 UUID로 상세를 연다. 기존 `/ddays/verification`과 `/ddays/calendar-review` 링크도 개발 모드에서 같은 예시로 연결된다. 배포용 빌드에서는 빈 목록과 상세를 찾을 수 없다는 안내를 표시한다. [목록과 상세](../../../../web/src/DdayViews.tsx) · [개발용 예시](../../../../web/src/dday-examples.ts)
+
+## 웹 API
+
+[Vite 개발 서버](../../../../web/vite.config.ts)가 로컬 임시 포트에 MSW 서버를 띄우고 같은 출처의 `/api` 요청을 전달한다. [조회 핸들러](../../../../web/mocks/handlers.ts)는 개발 서버마다 예시 데이터를 새로 만들고 서울 날짜를 기준으로 `days`를 계산한다. 앱을 다시 열면 같은 서버를 사용한다. 미등록 요청은 MSW에서 404로 끝난다.
+
+[공통 요청](../../../../web/src/api.ts)은 `fetch`로 조회하고, TanStack Query의 키를 연·월, 페이지·크기, 상세 UUID로 구분한다. [웹 진입점](../../../../web/src/main.tsx)이 QueryClient를 제공한다. 목록·상세와 달력 화면의 API 연결은 후속 단계다.

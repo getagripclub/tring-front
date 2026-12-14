@@ -30,6 +30,22 @@ pnpm --filter tring-web dev
 
 **디데이 목록**에서 항목을 선택하면 제목, 기준일과 디데이 값을 확인할 수 있습니다. 목록의 **디데이 추가**는 서울 기준 오늘을 기준일로 채웁니다. 개발 서버에서 예시 목록과 상세를 확인할 수 있고, 정적 빌드에서는 비어 있는 목록이 표시됩니다.
 
+### 개발용 API
+
+웹 개발 명령이 같은 컴퓨터에 MSW 서버를 함께 띄웁니다. 브라우저와 iOS·Android WebView는 같은 Vite 주소를 열면 개발 서버 메모리의 데이터를 공유합니다. 앱을 다시 열어도 서버는 유지되고, Vite를 재시작하면 기본 예시로 초기화됩니다. 서비스 워커 등록이나 추가 포트 연결은 필요 없습니다.
+
+다음 주소는 [로컬 딥링크 확인](#로컬에서-딥링크-확인)에서 쓰는 포트 기준입니다.
+
+```sh
+curl 'http://localhost:4173/api/schedules?year=2026&month=12'
+curl 'http://localhost:4173/api/ddays?page=0&size=1'
+curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
+```
+
+웹 화면 주소는 `/ddays`, 조회 요청은 `/api/ddays`입니다. Vite가 `/api`를 떼고 MSW에 전달하고, 등록하지 않은 요청은 로컬에서 404로 종료됩니다. 현재 조회 API와 웹 화면은 UUID 예시를 공유합니다. 화면에서 API를 직접 조회하는 기능과 저장은 후속 단계입니다. 정적 배포 파일에는 MSW와 예시가 포함되지 않습니다.
+
+`node --test web/tests/api.test.mjs`는 각 테스트에서 별도 MSW 핸들러를 만들어 개발 중인 서버와 독립적으로 실행합니다.
+
 ## 모바일 개발
 
 iOS는 Xcode와 CocoaPods, Android는 JDK 21과 Android SDK가 필요합니다. 사용할 플랫폼의 명령으로 개발 빌드를 설치합니다.
