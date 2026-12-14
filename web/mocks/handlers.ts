@@ -1,20 +1,20 @@
 import { http, HttpResponse } from 'msw/http';
 
 import type { DdayPageResponse, DdayResponse, ScheduleResponse } from '../src/api.ts';
-import { formatIsoCalendarDate, getSeoulToday } from '../src/calendar-date.ts';
-import { getDdayDays, isDdayId, type Dday } from '../src/dday.ts';
+import { formatIsoCalendarDate, getSeoulToday, isCalendarMonth } from '../src/calendar-date.ts';
+import { getDdayDays, isDdayId, maxDdayNameLength, parseDdayDate, type Dday } from '../src/dday.ts';
 import { ddayExamples, holidayExamples } from '../src/dday-examples.ts';
 
 const seedTime = '2026-11-30T08:55:00.123+09:00';
 const jsonOptions = { headers: { 'Content-Type': 'application/json; charset=utf-8' } };
 
-function toResponse(dday: Dday): DdayResponse {
+type StoredDday = Dday & { createdAt: string; updatedAt: string };
+
+function toResponse(dday: StoredDday): DdayResponse {
   return {
     ...dday,
     date: formatIsoCalendarDate(dday.date),
     days: getDdayDays(dday.date, getSeoulToday()),
-    createdAt: seedTime,
-    updatedAt: seedTime,
   };
 }
 
@@ -28,13 +28,28 @@ function badRequest(error: string) {
 }
 
 export function createHandlers() {
-  const ddays = structuredClone(ddayExamples);
+  const ddays = ddayExamples.map((dday) => ({ ...dday, createdAt: seedTime, updatedAt: seedTime }));
 
   function sortedDdays() {
     return ddays.map(toResponse).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   }
 
   return [
+    http.post('/ddays', async ({ request }) => {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') return badRequest('request body is required');
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const date = typeof body.date === 'string' ? parseDdayDate(body.date) : null;
+      if (!name) return badRequest('name is required');
+      if (name.length > maxDdayNameLength) return badRequest(`name must be at most ${maxDdayNameLength} characters`);
+      if (!date || !isCalendarMonth(date)) return badRequest('date must be between 1900-01-01 and 2100-12-31');
+
+      const now = new Date(Date.now() + 9 * 3_600_000).toISOString().replace('Z', '+09:00');
+      const entry = { id: crypto.randomUUID(), name, date, createdAt: now, updatedAt: now };
+      ddays.push(entry);
+      return HttpResponse.json(toResponse(entry), { ...jsonOptions, status: 201 });
+    }),
+
     http.get('/schedules', ({ request }) => {
       const params = new URL(request.url).searchParams;
       const missing = ['year', 'month'].filter((field) => !params.get(field));

@@ -1,26 +1,29 @@
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 
+import { createDdayMutation, toDday } from './api';
 import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
-import { formatDdayLabel, parseDdayDate } from './dday';
+import { formatDdayLabel, getDdayDateError, getDdayNameError, maxDdayNameLength, parseDdayDate, type Dday } from './dday';
 
 type Field = 'title' | 'date';
 type Errors = Partial<Record<Field, string>>;
-type Preview = { title: string; date: CalendarDate; label: string };
+type Preview = { title: string; date: CalendarDate };
+type DdayFormProps = { initialDate: CalendarDate; onSaved: (entry: Dday) => void };
 
-const maxTitleLength = 100;
-const invalidDateError = '유효한 기준일을 입력해 주세요.';
-
-function getTitleError(title: string): string | undefined {
-  if (!title) return '제목을 입력해 주세요.';
-  if (title.length > maxTitleLength) return `제목은 ${maxTitleLength}자 이하로 입력해 주세요.`;
-}
-
-export function DdayForm({ initialDate }: { initialDate: CalendarDate }) {
+export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
   const titleInput = useRef<HTMLInputElement>(null);
   const dateInput = useRef<HTMLInputElement>(null);
+  const failure = useRef<HTMLParagraphElement>(null);
   const fieldToFocus = useRef<Field | null>(null);
+  const saving = useRef(false);
+  const [title, setTitle] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [preview, setPreview] = useState<Preview | null>(null);
+  const save = useMutation(import.meta.env.DEV ? createDdayMutation() : {});
+
+  useEffect(() => {
+    if (save.isError) failure.current?.scrollIntoView({ block: 'nearest' });
+  }, [save.isError]);
 
   useEffect(() => {
     if (fieldToFocus.current === 'title') titleInput.current?.focus();
@@ -29,76 +32,103 @@ export function DdayForm({ initialDate }: { initialDate: CalendarDate }) {
   }, [errors]);
 
   function handleEdit(field: Field, error: string | undefined) {
+    if (save.isError) save.reset();
     setPreview(null);
     setErrors((current) => current[field] && current[field] !== error ? { ...current, [field]: error } : current);
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = titleInput.current?.value.trim() ?? '';
-    const titleError = getTitleError(title);
-    const date = parseDdayDate(dateInput.current?.value ?? '');
+    if (saving.current) return;
 
-    if (titleError || !date) {
+    const name = title.trim();
+    const date = parseDdayDate(dateInput.current?.value ?? '');
+    const titleError = getDdayNameError(name);
+    const dateError = getDdayDateError(date);
+    if (titleError || dateError || !date) {
       fieldToFocus.current = titleError ? 'title' : 'date';
-      setErrors({
-        title: titleError,
-        date: date ? undefined : invalidDateError,
-      });
+      setErrors({ title: titleError, date: dateError });
       setPreview(null);
       return;
     }
 
     setErrors({});
-    setPreview({ title, date, label: formatDdayLabel(date, getSeoulToday()) });
+    if (!import.meta.env.DEV || event.nativeEvent.submitter?.getAttribute('value') !== 'save') {
+      setPreview({ title: name, date });
+      return;
+    }
+
+    saving.current = true;
+    save.mutate({ name, date: formatIsoCalendarDate(date) }, {
+      onSuccess: (saved) => onSaved(toDday(saved)),
+      onError: () => { saving.current = false; },
+    });
   }
 
   return (
-    <>
-      <form className="dday-form" aria-labelledby="day-entry-heading" noValidate onSubmit={handleSubmit}>
-        <div className="dday-field">
+    <form className="dday-form" aria-labelledby="day-entry-heading" noValidate onSubmit={handleSubmit}>
+      <div className="dday-field">
+        <div className="dday-field-header">
           <label htmlFor="dday-title">제목 <span aria-hidden="true">*</span></label>
-          <input
-            id="dday-title"
-            name="title"
-            ref={titleInput}
-            type="text"
-            required
-            aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? 'dday-title-error' : undefined}
-            onChange={({ currentTarget }) => handleEdit('title', getTitleError(currentTarget.value.trim()))}
-          />
-          {errors.title ? <p id="dday-title-error" className="dday-error">{errors.title}</p> : null}
+          <span>{title.trim().length} / {maxDdayNameLength}</span>
         </div>
-        <div className="dday-field">
-          <label htmlFor="dday-date">기준일 <span aria-hidden="true">*</span></label>
-          <input
-            id="dday-date"
-            name="date"
-            ref={dateInput}
-            type="date"
-            min="0001-01-01"
-            max="9999-12-31"
-            required
-            defaultValue={formatIsoCalendarDate(initialDate)}
-            aria-invalid={Boolean(errors.date)}
-            aria-describedby={errors.date ? 'dday-date-error' : undefined}
-            onChange={({ currentTarget }) => handleEdit('date', parseDdayDate(currentTarget.value) ? undefined : invalidDateError)}
-          />
-          {errors.date ? <p id="dday-date-error" className="dday-error">{errors.date}</p> : null}
-        </div>
-        <button type="submit" className="dday-submit">미리보기</button>
-      </form>
-      <div role="status" aria-atomic="true">
-        {preview ? (
-          <section className="dday-preview" aria-labelledby="dday-preview-heading">
-            <h2 id="dday-preview-heading">미리보기</h2>
+        <input
+          id="dday-title"
+          name="title"
+          ref={titleInput}
+          type="text"
+          value={title}
+          placeholder="기억하고 싶은 날을 적어 주세요"
+          required
+          readOnly={save.isPending}
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby={errors.title ? 'dday-title-error' : undefined}
+          onChange={({ currentTarget }) => {
+            setTitle(currentTarget.value);
+            handleEdit('title', getDdayNameError(currentTarget.value));
+          }}
+        />
+        {errors.title ? <p id="dday-title-error" className="dday-error">{errors.title}</p> : null}
+      </div>
+      <div className="dday-field">
+        <label htmlFor="dday-date">기준일 <span aria-hidden="true">*</span></label>
+        <input
+          id="dday-date"
+          name="date"
+          ref={dateInput}
+          type="date"
+          min="1900-01-01"
+          max="2100-12-31"
+          required
+          readOnly={save.isPending}
+          defaultValue={formatIsoCalendarDate(initialDate)}
+          aria-invalid={Boolean(errors.date)}
+          aria-describedby={errors.date ? 'dday-date-error' : undefined}
+          onChange={({ currentTarget }) => handleEdit('date', getDdayDateError(parseDdayDate(currentTarget.value)))}
+        />
+        {errors.date ? <p id="dday-date-error" className="dday-error">{errors.date}</p> : null}
+      </div>
+      {preview ? (
+        <div role="status" aria-atomic="true" className="dday-preview">
+          <div>
+            <h2>미리보기</h2>
             <p>{preview.title}</p>
             <time dateTime={formatIsoCalendarDate(preview.date)}>{formatCalendarDate(preview.date)}</time>
-            <p className="dday-label">{preview.label}</p>
-          </section>
+          </div>
+          <strong>{formatDdayLabel(preview.date, getSeoulToday())}</strong>
+        </div>
+      ) : null}
+      {save.isError ? (
+        <p ref={failure} role="alert" className="dday-error">저장 여부를 확인할 수 없습니다. 목록을 확인한 뒤 다시 시도해 주세요.</p>
+      ) : null}
+      <div className="dday-form-actions">
+        <button type="submit" value="preview" className="dday-submit" disabled={save.isPending}>미리보기</button>
+        {import.meta.env.DEV ? (
+          <button type="submit" value="save" className="dday-submit" aria-live="polite" disabled={save.isPending}>
+            {save.isPending ? '저장 중…' : save.isError ? '다시 시도' : '저장'}
+          </button>
         ) : null}
       </div>
-    </>
+    </form>
   );
 }

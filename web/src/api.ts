@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
+import { infiniteQueryOptions, mutationOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
 
 import { isCalendarMonth, type CalendarDate, type CalendarMonth } from './calendar-date.ts';
 import type { CalendarHoliday } from './calendar-holidays';
@@ -105,5 +105,30 @@ export function ddayQuery(id: string) {
   return queryOptions({
     queryKey: ['ddays', 'detail', id],
     queryFn: ({ signal }) => request<DdayResponse>(`/ddays/${encodeURIComponent(id)}`, { signal }),
+  });
+}
+
+export function createDdayMutation() {
+  return mutationOptions({
+    retry: false,
+    networkMode: 'always',
+    mutationFn: (input: { name: string; date: string }) => request<DdayResponse>('/ddays', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+    onSuccess: async (saved, _input, _result, { client }) => {
+      const entry = toDday(saved);
+      const month = scheduleQuery(entry.date).queryKey;
+      const list = ['ddays', 'list'];
+      await Promise.all([client.cancelQueries({ queryKey: month }), client.cancelQueries({ queryKey: list })]);
+      client.setQueryData(ddayQuery(entry.id).queryKey, saved);
+      client.setQueryData(month, (data) => data && {
+        ...data,
+        ddays: [...data.ddays.filter(({ id }) => id !== entry.id), saved],
+      });
+      void client.invalidateQueries({ queryKey: month });
+      void client.invalidateQueries({ queryKey: list });
+    },
   });
 }
