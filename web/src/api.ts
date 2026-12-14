@@ -42,6 +42,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     const body = await response.json().catch(() => null);
     throw new ApiError(response.status, body?.error ?? response.statusText);
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 
@@ -142,6 +143,45 @@ export function saveDdayMutation(previous?: Dday) {
         void client.invalidateQueries({ queryKey });
       }
       void client.invalidateQueries({ queryKey: list, refetchType: previous ? 'all' : 'active' });
+    },
+  });
+}
+
+export function deleteDdayMutation(entry: Dday) {
+  return mutationOptions({
+    mutationKey: ['ddays', 'delete', entry.id],
+    retry: false,
+    networkMode: 'always',
+    mutationFn: () => request<void>(`/ddays/${entry.id}`, { method: 'DELETE' }),
+    onSuccess: async (_data, _input, _result, { client }) => {
+      const detail = ddayQuery(entry.id).queryKey;
+      const list = ['ddays', 'list'];
+      const month = scheduleQuery(entry.date).queryKey;
+      await Promise.all([detail, list, month].map((queryKey) => client.cancelQueries({ queryKey })));
+      client.removeQueries({ queryKey: detail });
+      client.setQueryData(month, (data) => data && {
+        ...data,
+        ddays: data.ddays.filter(({ id }) => id !== entry.id),
+      });
+      client.setQueriesData<InfiniteData<DdayPageResponse>>({ queryKey: list }, (data) => {
+        if (!data || !data.pages.some(({ content }) => content.some(({ id }) => id === entry.id))) return data;
+        return {
+          ...data,
+          pages: data.pages.map((page) => {
+            const totalElements = page.totalElements - 1;
+            const totalPages = Math.ceil(totalElements / page.size);
+            return {
+              ...page,
+              content: page.content.filter(({ id }) => id !== entry.id),
+              totalElements,
+              totalPages,
+              hasNext: page.page + 1 < totalPages,
+            };
+          }),
+        };
+      });
+      void client.invalidateQueries({ queryKey: month });
+      void client.invalidateQueries({ queryKey: list, refetchType: 'all' });
     },
   });
 }

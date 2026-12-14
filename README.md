@@ -34,6 +34,8 @@ pnpm --filter tring-web dev
 
 개발 모드에서 상세의 **수정**을 누르면 기존 제목과 날짜로 입력 화면을 엽니다. **취소**나 뒤로 가기를 누르면 변경 없이 상세로 돌아갑니다. **저장**하면 바뀐 상세를 확인할 수 있습니다. 기준일을 다른 달로 옮기면 이전 달에서 사라지고 새 달의 일정에 나타납니다. 기존 기록의 기준일이 입력 범위를 벗어나면 허용된 날짜로 바꾼 뒤 저장합니다.
 
+개발 모드에서 상세의 **삭제**를 누르고 제목을 확인한 뒤 **삭제하기**를 누릅니다. 삭제하면 항목을 열었던 달력이나 목록으로 돌아갑니다. 상세 주소로 직접 들어왔다면 목록으로 돌아갑니다. 확인창에서 **취소**, Escape 또는 Android 뒤로 가기를 누르면 삭제 요청을 보내지 않습니다.
+
 주소로 상세를 직접 열면 목록을 거치지 않고 해당 UUID만 조회합니다. 기존 개발용 `/ddays/verification`과 `/ddays/calendar-review`도 같은 방식으로 동작합니다. 정적 빌드는 조회 요청을 보내지 않고 목록은 비어 있으며 상세는 찾을 수 없다고 표시합니다.
 
 ### 개발용 API
@@ -88,3 +90,15 @@ pnpm --filter tring-web dev --host 127.0.0.1 --port 4173 --strictPort
 ```
 
 앱에서 **앱 연결됨**을 확인한 뒤 `tring-dev:///ddays/verification`을 엽니다. 앱을 종료한 상태에서 링크를 열어도 웹이 준비되면 개발 예시 상세를 표시해야 합니다. Android에서는 달력 홈에서 받은 딥링크의 상세에서 시스템 뒤로 가기를 한 번 눌러 홈으로 돌아옵니다. HTTPS에 배포할 때는 `/ddays`, `/ddays/:id`, `/ddays/:id/edit`, `/dday/new`에 직접 접근해도 웹 앱의 `index.html`을 반환하도록 호스팅을 설정합니다.
+
+### Maestro로 디데이 흐름 확인
+
+평소 사용하는 데이터와 섞이지 않도록 별도 포트에 새 개발 서버를 실행합니다. 다음 예시는 비어 있는 4174 포트를 사용합니다. Expo 개발 빌드와 Maestro가 필요합니다.
+
+```sh
+pnpm --filter tring-web dev --host 127.0.0.1 --port 4174 --strictPort
+```
+
+다른 터미널에서 `EXPO_PUBLIC_WEB_URL=http://localhost:4174 pnpm --filter tring-mobile start`로 Metro를 시작합니다. Android는 `adb reverse tcp:4174 tcp:4174`를 연결합니다. 개발 빌드에서 해당 Metro 서버를 선택하고 **앱 연결됨**을 확인합니다.
+
+Maestro에서 `com.example.tring`을 열고 12월 18일 등록 → 다음 해 1월 8일로 수정 → 앱 재실행 후 날짜 확인 → 삭제 → 앱 재실행 후 삭제 확인 순서로 테스트합니다. 한 흐름이 끝날 때까지 Vite와 Metro는 계속 실행합니다. 기기별 조건과 기대 결과는 [검증 가이드](.agents/skills/tring-architecture/references/verification.md#maestro로-등록부터-삭제까지-확인)를 참고하세요.
