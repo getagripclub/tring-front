@@ -1,25 +1,32 @@
-import { useMutation } from '@tanstack/react-query';
+import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 
-import { createDdayMutation, toDday } from './api';
+import { ApiError, saveDdayMutation, toDday } from './api';
 import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
 import { formatDdayLabel, getDdayDateError, getDdayNameError, maxDdayNameLength, parseDdayDate, type Dday } from './dday';
 
 type Field = 'title' | 'date';
 type Errors = Partial<Record<Field, string>>;
 type Preview = { title: string; date: CalendarDate };
-type DdayFormProps = { initialDate: CalendarDate; onSaved: (entry: Dday) => void };
+type DdayFormProps = { existing?: Dday; initialDate: CalendarDate; onSaved: (entry: Dday) => void };
 
-export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
+export function DdayForm({ existing, initialDate, onSaved }: DdayFormProps) {
   const titleInput = useRef<HTMLInputElement>(null);
   const dateInput = useRef<HTMLInputElement>(null);
   const failure = useRef<HTMLParagraphElement>(null);
   const fieldToFocus = useRef<Field | null>(null);
   const saving = useRef(false);
-  const [title, setTitle] = useState('');
+  const [editedTitle, setTitle] = useState<string>();
+  const [editedDate, setDate] = useState<string>();
+  const title = editedTitle ?? existing?.name ?? '';
+  const dateValue = editedDate ?? formatIsoCalendarDate(initialDate);
   const [errors, setErrors] = useState<Errors>({});
+  const dateError = editedDate === undefined ? getDdayDateError(initialDate) : errors.date;
   const [preview, setPreview] = useState<Preview | null>(null);
-  const save = useMutation(import.meta.env.DEV ? createDdayMutation() : {});
+  const options = import.meta.env.DEV ? saveDdayMutation(existing) : undefined;
+  const save = useMutation(options ?? {});
+  const pending = useIsMutating({ mutationKey: options?.mutationKey }) > 0;
+  const missing = Boolean(existing) && save.error instanceof ApiError && save.error.status === 404;
 
   useEffect(() => {
     if (save.isError) failure.current?.scrollIntoView({ block: 'nearest' });
@@ -39,10 +46,10 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving.current) return;
+    if (saving.current || pending) return;
 
     const name = title.trim();
-    const date = parseDdayDate(dateInput.current?.value ?? '');
+    const date = parseDdayDate(dateValue);
     const titleError = getDdayNameError(name);
     const dateError = getDdayDateError(date);
     if (titleError || dateError || !date) {
@@ -58,6 +65,7 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
       return;
     }
 
+    if (missing) return;
     saving.current = true;
     save.mutate({ name, date: formatIsoCalendarDate(date) }, {
       onSuccess: (saved) => onSaved(toDday(saved)),
@@ -66,7 +74,7 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
   }
 
   return (
-    <form className="dday-form" aria-labelledby="day-entry-heading" noValidate onSubmit={handleSubmit}>
+    <form className="dday-form" aria-labelledby="day-entry-heading" autoComplete="off" noValidate onSubmit={handleSubmit}>
       <div className="dday-field">
         <div className="dday-field-header">
           <label htmlFor="dday-title">제목 <span aria-hidden="true">*</span></label>
@@ -80,7 +88,7 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
           value={title}
           placeholder="기억하고 싶은 날을 적어 주세요"
           required
-          readOnly={save.isPending}
+          readOnly={pending}
           aria-invalid={Boolean(errors.title)}
           aria-describedby={errors.title ? 'dday-title-error' : undefined}
           onChange={({ currentTarget }) => {
@@ -100,13 +108,16 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
           min="1900-01-01"
           max="2100-12-31"
           required
-          readOnly={save.isPending}
-          defaultValue={formatIsoCalendarDate(initialDate)}
-          aria-invalid={Boolean(errors.date)}
-          aria-describedby={errors.date ? 'dday-date-error' : undefined}
-          onChange={({ currentTarget }) => handleEdit('date', getDdayDateError(parseDdayDate(currentTarget.value)))}
+          readOnly={pending}
+          value={dateValue}
+          aria-invalid={Boolean(dateError)}
+          aria-describedby={dateError ? 'dday-date-error' : undefined}
+          onChange={({ currentTarget }) => {
+            setDate(currentTarget.value);
+            handleEdit('date', getDdayDateError(parseDdayDate(currentTarget.value)));
+          }}
         />
-        {errors.date ? <p id="dday-date-error" className="dday-error">{errors.date}</p> : null}
+        {dateError ? <p id="dday-date-error" className="dday-error">{dateError}</p> : null}
       </div>
       {preview ? (
         <div role="status" aria-atomic="true" className="dday-preview">
@@ -119,13 +130,15 @@ export function DdayForm({ initialDate, onSaved }: DdayFormProps) {
         </div>
       ) : null}
       {save.isError ? (
-        <p ref={failure} role="alert" className="dday-error">저장 여부를 확인할 수 없습니다. 목록을 확인한 뒤 다시 시도해 주세요.</p>
+        <p ref={failure} role="alert" className="dday-error">
+          {missing ? '수정할 디데이를 찾을 수 없습니다.' : '저장 여부를 확인할 수 없습니다. 목록을 확인한 뒤 다시 시도해 주세요.'}
+        </p>
       ) : null}
       <div className="dday-form-actions">
-        <button type="submit" value="preview" className="dday-submit" disabled={save.isPending}>미리보기</button>
+        <button type="submit" value="preview" className="dday-submit" disabled={pending}>미리보기</button>
         {import.meta.env.DEV ? (
-          <button type="submit" value="save" className="dday-submit" aria-live="polite" disabled={save.isPending}>
-            {save.isPending ? '저장 중…' : save.isError ? '다시 시도' : '저장'}
+          <button type="submit" value="save" className="dday-submit" aria-live="polite" disabled={pending || missing}>
+            {pending ? '저장 중…' : save.isError && !missing ? '다시 시도' : '저장'}
           </button>
         ) : null}
       </div>

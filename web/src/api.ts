@@ -108,27 +108,40 @@ export function ddayQuery(id: string) {
   });
 }
 
-export function createDdayMutation() {
+export function saveDdayMutation(previous?: Dday) {
   return mutationOptions({
+    mutationKey: ['ddays', 'save', previous?.id],
     retry: false,
     networkMode: 'always',
-    mutationFn: (input: { name: string; date: string }) => request<DdayResponse>('/ddays', {
-      method: 'POST',
+    mutationFn: (input: { name: string; date: string }) => request<DdayResponse>(previous ? `/ddays/${previous.id}` : '/ddays', {
+      method: previous ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     }),
     onSuccess: async (saved, _input, _result, { client }) => {
       const entry = toDday(saved);
-      const month = scheduleQuery(entry.date).queryKey;
+      const detail = ddayQuery(entry.id).queryKey;
+      const months = [scheduleQuery(entry.date).queryKey];
+      if (previous && isCalendarMonth(previous.date) &&
+          (previous.date.year !== entry.date.year || previous.date.month !== entry.date.month)) {
+        months.push(scheduleQuery(previous.date).queryKey);
+      }
       const list = ['ddays', 'list'];
-      await Promise.all([client.cancelQueries({ queryKey: month }), client.cancelQueries({ queryKey: list })]);
-      client.setQueryData(ddayQuery(entry.id).queryKey, saved);
-      client.setQueryData(month, (data) => data && {
-        ...data,
-        ddays: [...data.ddays.filter(({ id }) => id !== entry.id), saved],
-      });
-      void client.invalidateQueries({ queryKey: month });
-      void client.invalidateQueries({ queryKey: list });
+      await Promise.all([detail, list, ...months].map((queryKey) => client.cancelQueries({ queryKey })));
+      client.setQueryData(detail, saved);
+      for (const queryKey of months) {
+        client.setQueryData(queryKey, (data) => {
+          if (!data) return;
+          const ddays = data.ddays.filter(({ id }) => id !== entry.id);
+          if (data.year === entry.date.year && data.month === entry.date.month) {
+            ddays.push(saved);
+            ddays.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+          }
+          return { ...data, ddays };
+        });
+        void client.invalidateQueries({ queryKey });
+      }
+      void client.invalidateQueries({ queryKey: list, refetchType: previous ? 'all' : 'active' });
     },
   });
 }
