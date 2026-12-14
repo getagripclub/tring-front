@@ -2,6 +2,10 @@ import { utcDate, type CalendarDate } from './calendar-date.ts';
 
 export type Dday = { id: string; name: string; date: CalendarDate };
 
+export function isDdayId(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
 export function getDdayDetailPath(id: string): string {
   return `/ddays/${id}`;
 }

@@ -2,12 +2,11 @@ import { http, HttpResponse } from 'msw/http';
 
 import type { DdayPageResponse, DdayResponse, ScheduleResponse } from '../src/api.ts';
 import { formatIsoCalendarDate, getSeoulToday } from '../src/calendar-date.ts';
-import { getDdayDays, type Dday } from '../src/dday.ts';
+import { getDdayDays, isDdayId, type Dday } from '../src/dday.ts';
 import { ddayExamples, holidayExamples } from '../src/dday-examples.ts';
 
 const seedTime = '2026-11-30T08:55:00.123+09:00';
 const jsonOptions = { headers: { 'Content-Type': 'application/json; charset=utf-8' } };
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toResponse(dday: Dday): DdayResponse {
   return {
@@ -77,7 +76,7 @@ export function createHandlers() {
 
     http.get('/ddays/:id', ({ params }) => {
       const id = String(params.id).toLowerCase();
-      if (!uuidPattern.test(id)) return badRequest('id must be a UUID');
+      if (!isDdayId(id)) return badRequest('id must be a UUID');
       const dday = ddays.find((entry) => entry.id === id);
       if (!dday) return HttpResponse.json({ error: 'D-Day was not found' }, { status: 404 });
       return HttpResponse.json(toResponse(dday), jsonOptions);
