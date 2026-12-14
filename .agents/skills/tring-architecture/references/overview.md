@@ -17,7 +17,7 @@
 
 월간 달력의 오늘은 `Asia/Seoul` 기준으로 구한다. 월과 날짜는 연·월·일 값으로 다루며, 월 이동과 요일 계산에는 UTC 달력 연산을 사용한다. [달력 날짜 계산](../../../../web/src/calendar-date.ts)
 
-달력 날짜 칸의 일정 표시와 선택일 목록은 같은 날짜의 항목을 사용한다. 디데이 목록과 달력은 개발용 디데이 예시를 공유하고 같은 상세 주소로 연결한다. 공휴일 예시는 개발 모드에서 표시하며, 백엔드 계약의 `kind`는 일정 종류, `isHoliday`는 공휴일 여부를 나타낸다. 일정 API 연결은 후속 단계다. [월간 달력](../../../../web/src/MonthCalendar.tsx) · [선택일 일정](../../../../web/src/CalendarAgenda.tsx) · [백엔드 일정 모델](https://github.com/getagripclub/tring-backend/blob/main/src/main/kotlin/club/getagrip/dday/schedule/ScheduleModels.kt)
+월간 일정은 연도와 월로 조회한다. 1900년 1월부터 2100년 12월까지 이동과 조회를 허용한다. 월을 바꾸면 이전 요청을 취소하고 해당 월의 1일을 선택한다. 달력 칸과 선택일 목록은 월간 응답을 일자별로 묶은 같은 데이터를 사용한다. `kind`는 일정 종류, `isHoliday`는 공휴일 여부를 나타낸다. 종류별 표시와 범례는 모양과 색을 함께 사용하며 날짜 버튼의 접근 가능한 이름에 종류별 개수가 포함된다. [월간 달력](../../../../web/src/MonthCalendar.tsx) · [선택일 일정](../../../../web/src/CalendarAgenda.tsx) · [백엔드 일정 모델](https://github.com/getagripclub/tring-backend/blob/main/src/main/kotlin/club/getagrip/dday/schedule/ScheduleModels.kt)
 
 `/dday/new`는 달력에서 고른 날짜를 기준일로 받아 입력과 미리보기를 제공한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 양끝 공백을 제거한 제목의 100자 제한과 `YYYY-MM-DD` 기준일은 백엔드의 디데이 입력 계약에 맞춘다. 폼 값은 화면의 미리보기에만 사용한다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)
 
@@ -27,6 +27,6 @@
 
 [Vite 개발 서버](../../../../web/vite.config.ts)가 로컬 임시 포트에 MSW 서버를 띄우고 같은 출처의 `/api` 요청을 전달한다. [조회 핸들러](../../../../web/mocks/handlers.ts)는 개발 서버마다 예시 데이터를 새로 만들고 서울 날짜를 기준으로 `days`를 계산한다. 앱을 다시 열면 같은 서버를 사용한다. 미등록 요청은 MSW에서 404로 끝난다.
 
-[공통 요청](../../../../web/src/api.ts)은 `fetch`로 조회하고, [웹 진입점](../../../../web/src/main.tsx)이 TanStack Query의 QueryClient를 제공한다. 목록은 `useInfiniteQuery`로 0페이지부터 20건씩 읽고, `hasNext`가 참일 때만 다음 페이지를 요청한다. 페이지에 걸쳐 중복된 UUID는 한 번만 표시한다. 상세는 목록과 독립적으로 UUID를 키로 조회한다. 개발 모드에서만 조회하며, 달력의 월간 조회 연결은 후속 단계다.
+[공통 요청](../../../../web/src/api.ts)은 `fetch`로 조회하고, [웹 진입점](../../../../web/src/main.tsx)이 TanStack Query의 QueryClient를 제공한다. 목록은 `useInfiniteQuery`로 0페이지부터 20건씩 읽고, `hasNext`가 참일 때만 다음 페이지를 요청한다. 페이지에 걸쳐 중복된 UUID는 한 번만 표시한다. 상세는 목록과 독립적으로 UUID를 키로 조회한다. 월간 일정, 목록, 상세는 개발 모드에서만 조회한다.
 
 [화면 이동](../../../../web/src/App.tsx)은 상세에 진입하기 전 방문 기록에 링크 주소와 스크롤 위치를 저장한다. 복귀 시 이전 화면의 링크에 초점을 돌려주고 스크롤을 복원한다. 상세 이동은 API 응답과 애니메이션 완료를 기다리지 않고 브리지에 경로를 응답한다. 시스템의 동작 줄이기가 켜지면 좌우 전환과 버튼의 크기 변화를 생략한다.

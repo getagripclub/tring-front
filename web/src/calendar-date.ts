@@ -29,9 +29,14 @@ export function getSeoulToday(now = new Date()): CalendarDate {
   return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
 }
 
-export function shiftMonth({ year, month }: CalendarMonth, offset: number): CalendarMonth {
+export function isCalendarMonth({ year, month }: CalendarMonth): boolean {
+  return Number.isInteger(year) && year >= 1900 && year <= 2100 && Number.isInteger(month) && month >= 1 && month <= 12;
+}
+
+export function shiftMonth({ year, month }: CalendarMonth, offset: number): CalendarMonth | null {
   const date = utcDate(year, month - 1 + offset, 1);
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+  const result = { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+  return isCalendarMonth(result) ? result : null;
 }
 
 export function getMonthCells({ year, month }: CalendarMonth): (CalendarDate | null)[] {

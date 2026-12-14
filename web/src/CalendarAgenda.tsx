@@ -9,24 +9,25 @@ type CalendarAgendaProps = {
   today: CalendarDate;
   ddays: readonly Dday[];
   holidays: readonly CalendarHoliday[];
-  actions: ReactNode;
+  status: ReactNode;
   onNavigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
-export function CalendarAgenda({ date, today, ddays, holidays, actions, onNavigate }: CalendarAgendaProps) {
+export function CalendarAgenda({ date, today, ddays, holidays, status, onNavigate }: CalendarAgendaProps) {
   return (
     <section className="calendar-agenda" aria-labelledby="agenda-date">
-      <div className="calendar-agenda-header">
-        <h2 id="agenda-date" aria-live="polite" aria-atomic="true">{formatCalendarDate(date)} 일정</h2>
-        {actions}
-      </div>
-      {ddays.length || holidays.length ? (
+      <h2 id="agenda-date" aria-live="polite" aria-atomic="true">{formatCalendarDate(date)} 일정</h2>
+      {status ?? (ddays.length || holidays.length ? (
         <ul className="calendar-agenda-list">
           {ddays.map((dday) => (
             <li key={dday.id}>
               <a className="calendar-agenda-item" href={getDdayDetailPath(dday.id)} onClick={onNavigate}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                  <rect x="3" y="5" width="18" height="16" rx="4" />
+                  <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
+                </svg>
                 <span>{dday.name}</span>
-                <span>{formatDdayLabel(dday.date, today)}</span>
+                <strong>{formatDdayLabel(dday.date, today)}</strong>
               </a>
             </li>
           ))}
@@ -41,7 +42,7 @@ export function CalendarAgenda({ date, today, ddays, holidays, actions, onNaviga
         </ul>
       ) : (
         <p className="calendar-agenda-empty">선택한 날짜에 일정이 없습니다.</p>
-      )}
+      ))}
     </section>
   );
 }

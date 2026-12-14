@@ -1,9 +1,11 @@
-import type { MouseEventHandler, ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useLayoutEffect, useRef, type MouseEventHandler, type ReactNode } from 'react';
 
 import { CalendarAgenda } from './CalendarAgenda';
-import { formatCalendarDate, getMonthCells, getSeoulToday, shiftMonth, type CalendarDate } from './calendar-date';
-import { getHolidayLabel, type CalendarHoliday } from './calendar-holidays';
-import type { Dday } from './dday';
+import { DdayRetry } from './DdayViews';
+import { groupSchedules, scheduleQuery } from './api';
+import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
+import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -14,35 +16,47 @@ function isSameDate(first: CalendarDate, second: CalendarDate): boolean {
 type MonthCalendarProps = {
   selectedDate: CalendarDate;
   onSelectDate: (date: CalendarDate) => void;
-  ddays: readonly Dday[];
-  holidays: readonly CalendarHoliday[];
   ddayAction: ReactNode;
   onNavigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
-export function MonthCalendar({ selectedDate, onSelectDate, ddays, holidays, ddayAction, onNavigate }: MonthCalendarProps) {
+export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNavigate }: MonthCalendarProps) {
   const today = getSeoulToday();
+  const previous = shiftMonth(selectedDate, -1);
+  const next = shiftMonth(selectedDate, 1);
   const cells = getMonthCells(selectedDate);
   const weeks = Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, (week + 1) * 7));
+  const enabled = import.meta.env.DEV && isCalendarMonth(selectedDate);
+  const schedule = useQuery({ ...scheduleQuery(selectedDate), enabled, select: groupSchedules });
+  const days = schedule.isError ? undefined : schedule.data;
+  const selected = days?.get(selectedDate.day);
+  const markers = new Map<number, Map<Marker, number>>();
+  const legend = new Set<Marker>();
+  days?.forEach(({ ddays, holidays }, day) => {
+    const counts = countMarkers(ddays.length, holidays);
+    markers.set(day, counts);
+    counts.forEach((_, marker) => legend.add(marker));
+  });
 
-  function getDateItems(date: CalendarDate) {
-    return {
-      ddays: ddays.filter((dday) => isSameDate(dday.date, date)),
-      holidays: holidays.filter((holiday) => isSameDate(holiday.date, date)),
-    };
-  }
+  const grid = useRef<HTMLTableSectionElement>(null);
+  const monthIndex = selectedDate.year * 12 + selectedDate.month;
+  const previousMonth = useRef(monthIndex);
+  useLayoutEffect(() => {
+    const direction = Math.sign(monthIndex - previousMonth.current);
+    previousMonth.current = monthIndex;
+    if (!direction || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const slide = grid.current?.animate([
+      { transform: `translateX(${direction * 18}px)`, opacity: 0.5 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ], { duration: 230, easing: 'cubic-bezier(.2,.75,.25,1)' });
+    return () => slide?.cancel();
+  }, [monthIndex]);
 
   function renderDay(date: CalendarDate, weekday: string) {
-    const { ddays: dateDdays, holidays: dateHolidays } = getDateItems(date);
-    const counts = new Map<string, number>();
-    if (dateDdays.length) counts.set('디데이', dateDdays.length);
-    for (const holiday of dateHolidays) {
-      const label = getHolidayLabel(holiday);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
+    const counts = markers.get(date.day);
     const accessibleName = [
       `${formatCalendarDate(date)} ${weekday}요일`,
-      ...Array.from(counts, ([label, count]) => `${label} ${count}개`),
+      ...Array.from(counts ?? [], ([marker, count]) => `${markerLabels[marker]} ${count}개`),
     ].join(', ');
 
     return (
@@ -54,43 +68,46 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddays, holidays, dda
         aria-current={isSameDate(date, today) ? 'date' : undefined}
         onClick={() => onSelectDate(date)}
       >
-        <span>{date.day}</span>
-        {counts.size > 0 ? (
-          <span className="calendar-day-labels" aria-hidden="true">
-            {Array.from(counts.keys(), (label) => <span key={label}>{label}</span>)}
+        <span className="calendar-number">{date.day}</span>
+        {counts ? (
+          <span className="calendar-marks" aria-hidden="true">
+            {Array.from(counts.keys(), (marker) => <span key={marker} className={`mark mark-${marker}`} />)}
           </span>
         ) : null}
       </button>
     );
   }
 
-  function moveMonth(offset: number) {
-    onSelectDate({ ...shiftMonth(selectedDate, offset), day: 1 });
-  }
+  const status = enabled && schedule.isPending ? (
+    <p className="calendar-agenda-empty" role="status">일정을 불러오는 중입니다.</p>
+  ) : schedule.isError ? (
+    <DdayRetry message="일정을 불러오지 못했습니다." retry={() => schedule.refetch()} />
+  ) : null;
 
   return (
     <>
-      <section aria-labelledby="calendar-month">
+      <section className="calendar-month" aria-labelledby="calendar-month">
         <div className="calendar-toolbar">
           <h2 id="calendar-month">{selectedDate.year}년 {selectedDate.month}월</h2>
           <div className="calendar-controls">
-            <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)}>
+            <button type="button" aria-label="이전 달" disabled={!previous} onClick={() => previous && onSelectDate({ ...previous, day: 1 })}>
               <span aria-hidden="true">‹</span>
             </button>
-            <button type="button" onClick={() => onSelectDate(getSeoulToday())}>오늘</button>
-            <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)}>
+            <button type="button" className="calendar-today" disabled={!isCalendarMonth(today)} onClick={() => onSelectDate(getSeoulToday())}>
+              <span>오늘</span>
+            </button>
+            <button type="button" aria-label="다음 달" disabled={!next} onClick={() => next && onSelectDate({ ...next, day: 1 })}>
               <span aria-hidden="true">›</span>
             </button>
           </div>
         </div>
-        {import.meta.env.DEV ? <p className="calendar-example-note">개발용 예시 일정</p> : null}
         <table className="calendar-table" aria-labelledby="calendar-month">
           <thead>
             <tr>
               {weekdays.map((weekday) => <th key={weekday} scope="col" aria-label={`${weekday}요일`}>{weekday}</th>)}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={grid}>
             {weeks.map((week, weekIndex) => (
               <tr key={weekIndex}>
                 {week.map((date, weekdayIndex) => (
@@ -102,14 +119,23 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddays, holidays, dda
             ))}
           </tbody>
         </table>
+        {legend.size > 0 ? (
+          <ul className="calendar-legend" aria-label="일정 표시">
+            {Array.from(legend, (marker) => (
+              <li key={marker}><span className={`mark mark-${marker}`} />{markerLabels[marker]}</li>
+            ))}
+          </ul>
+        ) : null}
       </section>
       <CalendarAgenda
         date={selectedDate}
         today={today}
-        {...getDateItems(selectedDate)}
-        actions={ddayAction}
+        ddays={selected?.ddays ?? []}
+        holidays={selected?.holidays ?? []}
+        status={status}
         onNavigate={onNavigate}
       />
+      {ddayAction}
     </>
   );
 }
