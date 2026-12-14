@@ -74,6 +74,13 @@ export function createHandlers() {
       return HttpResponse.json(toResponse(entry), jsonOptions);
     }),
 
+    http.delete('/ddays/:id', ({ params }) => {
+      const entry = findDday(String(params.id));
+      if (entry instanceof Response) return entry;
+      ddays.splice(ddays.indexOf(entry), 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.get('/schedules', ({ request }) => {
       const params = new URL(request.url).searchParams;
       const missing = ['year', 'month'].filter((field) => !params.get(field));

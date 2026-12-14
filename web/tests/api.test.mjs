@@ -4,7 +4,10 @@ import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-qu
 import { getResponse } from 'msw';
 
 import { createHandlers } from '../mocks/handlers.ts';
-import { ApiError, collectDdays, saveDdayMutation, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
+import {
+  ApiError, collectDdays, ddayListQuery, ddayQuery, deleteDdayMutation,
+  groupSchedules, request, saveDdayMutation, scheduleQuery, toDday,
+} from '../src/api.ts';
 import { isDdayId } from '../src/dday.ts';
 import { resolveExampleId } from '../src/dday-examples.ts';
 
@@ -244,6 +247,58 @@ test('공백, 너무 긴 제목과 잘못된 기준일로는 디데이를 추가
     const saved = await create.mutate({ name: '가'.repeat(100), date });
     assert.equal(saved.date, date);
   }
+});
+
+test('다른 달로 옮긴 디데이를 삭제하면 204를 받고 새로 조회해도 달력·목록·상세에 남지 않는다', async (t) => {
+  const client = setup(t);
+  const create = new MutationObserver(client, saveDdayMutation());
+  const added = await create.mutate({ name: '시험', date: '2026-12-18' });
+  const edit = new MutationObserver(client, saveDdayMutation(toDday(added)));
+  await edit.mutate({ name: '시험', date: '2027-01-08' });
+
+  const reopened = new QueryClient();
+  const detail = ddayQuery(added.id);
+  const saved = await reopened.fetchQuery(detail);
+  assert.equal(saved.date, '2027-01-08');
+  const month = scheduleQuery({ year: 2027, month: 1 });
+  const list = ddayListQuery(2);
+  await reopened.fetchQuery(month);
+  await reopened.fetchInfiniteQuery({ ...list, pages: 2 });
+  const remove = new MutationObserver(reopened, deleteDdayMutation(toDday(saved)));
+  assert.equal(await remove.mutate(), undefined);
+  const call = fetch.mock.calls.find(({ arguments: [, options] }) => options?.method === 'DELETE');
+  const response = await call.result;
+  assert.equal(response.status, 204);
+  assert.equal(response.body, null);
+  assert.equal(reopened.getQueryData(detail.queryKey), undefined);
+  assert.ok(reopened.getQueryData(month.queryKey).ddays.every(({ id }) => id !== added.id));
+  assert.ok(collectDdays(reopened.getQueryData(list.queryKey)).every(({ id }) => id !== added.id));
+
+  const restarted = new QueryClient();
+  await assert.rejects(restarted.fetchQuery(detail), { status: 404 });
+  assert.equal((await restarted.fetchQuery(month)).ddays.length, 1);
+  assert.equal((await restarted.fetchQuery(scheduleQuery({ year: 2026, month: 12 }))).ddays.length, 1);
+  assert.equal((await restarted.fetchInfiniteQuery(list)).pages[0].totalElements, 2);
+  await assert.rejects(remove.mutate(), { status: 404 });
+  await assert.rejects(request('/ddays/invalid', { method: 'DELETE' }), { status: 400 });
+});
+
+test('삭제가 실패하면 항목을 유지하고 사용자가 다시 시도할 때만 삭제한다', async (t) => {
+  const client = setup(t);
+  const detail = ddayQuery(resolveExampleId('calendar-review'));
+  const entry = await client.fetchQuery(detail);
+  const month = scheduleQuery({ year: 2026, month: 12 });
+  const before = await client.fetchQuery(month);
+  const remove = new MutationObserver(client, deleteDdayMutation(toDday(entry)));
+  fetch.mock.mockImplementationOnce(async () => Response.json({ error: 'unavailable' }, { status: 503 }));
+  await assert.rejects(remove.mutate(), { status: 503 });
+  assert.equal(fetch.mock.calls.filter(({ arguments: [, options] }) => options.method === 'DELETE').length, 1);
+  assert.deepEqual(client.getQueryData(detail.queryKey), entry);
+  assert.deepEqual(client.getQueryData(month.queryKey), before);
+  assert.deepEqual(await request(`/ddays/${entry.id}`), entry);
+  await remove.mutate();
+  assert.deepEqual(client.getQueryData(month.queryKey), { ...before, ddays: [] });
+  await assert.rejects(request(`/ddays/${entry.id}`), { status: 404 });
 });
 
 test('월간 일정은 누락한 연도와 월을 순서대로 안내한다', async (t) => {

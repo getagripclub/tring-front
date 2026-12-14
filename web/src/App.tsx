@@ -5,6 +5,7 @@ import { ApiError, ddayQuery, toDday } from './api';
 import { getSeoulToday } from './calendar-date';
 import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
+import { DeleteDday } from './DeleteDday';
 import { DdayDetail, DdayList, DdayRetry } from './DdayViews';
 import { resolveExampleId } from './dday-examples';
 import { MonthCalendar } from './MonthCalendar';
@@ -87,6 +88,7 @@ export function App() {
   const [savedId, setSavedId] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const previousPath = useRef(pathname);
   const editParent = getEditParent(pathname);
   const detailId = getDetailId(editParent ?? pathname);
@@ -175,6 +177,7 @@ export function App() {
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
+        deleteDialog.current?.close();
         // 수정 화면을 먼저 닫아 같은 상세가 방문 기록에 두 번 남지 않게 한다.
         if (getEditParent(window.location.pathname) && getStackParent()) {
           if (!pendingDetail) window.history.back();
@@ -187,6 +190,10 @@ export function App() {
       }
 
       if (canOpenDday && message.type === 'go-back') {
+        if (deleteDialog.current?.open) {
+          if (deleteDialog.current.getAttribute('aria-busy') !== 'true') deleteDialog.current.close();
+          return;
+        }
         goBackOnePage();
         updatePath();
       }
@@ -216,6 +223,13 @@ export function App() {
     if (window.location.pathname !== pathname) return;
     if (backPath === calendarPath) setSelectedDate(entry.date);
     setSavedId(entry.id);
+    goBackOnePage();
+    setPathname(window.location.pathname);
+  }
+
+  function handleDeleted() {
+    if (window.location.pathname !== pathname) return;
+    setSavedId(undefined);
     goBackOnePage();
     setPathname(window.location.pathname);
   }
@@ -276,6 +290,9 @@ export function App() {
           <>
             <DdayDetail entry={detail.data} today={today} />
             {savedId === entryId ? <p className="dday-updated" role="status">수정했습니다.</p> : null}
+            {import.meta.env.DEV ? (
+              <DeleteDday key={pathname} entry={detail.data} dialog={deleteDialog} onDeleted={handleDeleted} />
+            ) : null}
           </>
         )
       ) : (
