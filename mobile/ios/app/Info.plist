@@ -37,6 +37,26 @@
 				<string>exp+tring</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(TRING_GOOGLE_SCHEME)</string>
+				<string>$(TRING_KAKAO_SCHEME)</string>
+				<string>$(TRING_NAVER_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
+	<key>TringGoogleScheme</key>
+	<string>$(TRING_GOOGLE_SCHEME)</string>
+	<key>TringKakaoScheme</key>
+	<string>$(TRING_KAKAO_SCHEME)</string>
+	<key>TringNaverScheme</key>
+	<string>$(TRING_NAVER_SCHEME)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>kakaokompassauth</string>
+		<string>naversearchapp</string>
+		<string>naversearchthirdlogin</string>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>

@@ -1,3 +1,6 @@
 packages:
   - web
   - mobile
+
+allowBuilds:
+  dooboolab-welcome: false

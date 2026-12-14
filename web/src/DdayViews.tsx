@@ -4,6 +4,7 @@ import type { MouseEventHandler } from 'react';
 import { collectDdays, ddayListQuery } from './api';
 import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
 import { formatDdayLabel, getDdayDetailPath, type Dday } from './dday';
+import { dataEnabled } from './mode';
 
 export function DdayRetry({ message, retry }: { message: string; retry: () => void }) {
   return (
@@ -19,10 +20,10 @@ function DdayDate({ date }: { date: CalendarDate }) {
 }
 
 export function DdayList({ onNavigate, savedId }: { onNavigate: MouseEventHandler<HTMLAnchorElement>; savedId?: string }) {
-  const list = useInfiniteQuery({ ...ddayListQuery(), enabled: import.meta.env.DEV, select: collectDdays });
+  const list = useInfiniteQuery({ ...ddayListQuery(), enabled: dataEnabled, select: collectDdays });
   const today = getSeoulToday();
 
-  if (import.meta.env.DEV && list.isPending) {
+  if (dataEnabled && list.isPending) {
     return <p className="dday-notice" role="status">디데이 목록을 불러오는 중입니다.</p>;
   }
   if (list.isError && !list.data?.length) {

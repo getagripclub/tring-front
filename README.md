@@ -67,6 +67,27 @@ pnpm --filter tring-mobile android
 
 앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
 
+### 앱 로그인
+
+기본 개발 서버는 MSW를 사용합니다. 모드가 없는 정적 빌드는 데이터 요청이 차단된 미리보기입니다. 실제 로그인 경로를 확인하려면 웹과 앱의 모드를 모두 `app`으로 설정합니다. 일반 브라우저에서는 앱으로 열라는 안내가 표시됩니다.
+
+1. [모바일 환경 변수 예시](mobile/.env.example)를 참고해 `mobile/.env.local`에 `EXPO_PUBLIC_TRING_MODE=app`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_API_URL`과 사용할 제공자의 값을 설정합니다. API는 개발 중에도 HTTPS 주소를 사용합니다. 경로 접두사는 허용하며 쿼리, 해시, 사용자 정보는 제외합니다. 설정되지 않은 제공자는 로그인할 수 없습니다.
+2. 웹 개발 서버를 `VITE_TRING_MODE=app pnpm --filter tring-web dev --host 127.0.0.1 --port 4173 --strictPort`로 실행합니다. 개발 빌드에서 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 사용할 수 있습니다. Android는 `adb reverse tcp:4173 tcp:4173`을 연결합니다. 배포용 웹은 `VITE_TRING_MODE=app pnpm --filter tring-web build`로 만듭니다.
+3. 위의 `ios` 또는 `android` 명령으로 앱을 다시 빌드합니다. 두 명령은 먼저 `pnpm --filter tring-mobile auth:configure`를 실행합니다. Xcode나 Gradle을 직접 쓴다면 같은 환경에서 이 명령을 먼저 실행하세요. [설정 스크립트](mobile/scripts/auth-config.mjs)는 환경 변수, `mobile/.env.local`, `mobile/.env` 순으로 값을 선택해 콜백 스킴과 서명 권한 파일 경로만 `mobile/.env.native`에 기록합니다. 이 파일은 커밋하지 않습니다. 저장소의 iOS·Android 프로젝트를 사용하며 SDK 설정이 바뀌면 Metro도 다시 시작합니다.
+
+| 제공자 | 콘솔과 앱 설정 | 백엔드 설정 |
+| --- | --- | --- |
+| [Google](https://react-native-google-signin.github.io/docs/setting-up/expo) | 두 플랫폼에 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`를 설정합니다. iOS는 번들 ID에 맞는 `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`로 역순 URL 스킴을 만듭니다. Android는 패키지와 빌드 서명 인증서의 SHA-1을 등록합니다. | `OAUTH_GOOGLE_CLIENT_IDS`에 허용할 토큰의 대상 클라이언트 ID를 등록합니다. |
+| [Apple](https://github.com/invertase/react-native-apple-authentication#android) | iOS는 App ID와 서명 프로파일에서 Sign in with Apple을 켜고 `EXPO_PUBLIC_APPLE_IOS_ENABLED=true`로 설정합니다. Android는 연결된 Services ID와 등록한 HTTPS 반환 주소를 각각 `EXPO_PUBLIC_APPLE_SERVICE_ID`, `EXPO_PUBLIC_APPLE_REDIRECT_URI`에 설정합니다. SDK가 앱 안에서 반환 폼을 처리합니다. | `OAUTH_APPLE_CLIENT_IDS`에 iOS 번들 ID와 Android용 Services ID를 등록합니다. |
+| [카카오](https://rnkakao.mjstudio.net) | 카카오 로그인을 활성화하고 iOS 번들 ID, Android 패키지와 키 해시를 등록합니다. `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`로 `kakao{네이티브 앱 키}://oauth` 콜백을 구성합니다. | `OAUTH_KAKAO_CLIENT_IDS`에 REST API 키를 등록합니다. |
+| [네이버](https://github.com/crossplatformkorea/react-native-naver-login) | 모바일 앱의 패키지와 iOS URL 스킴을 등록합니다. `EXPO_PUBLIC_NAVER_CLIENT_ID`, `EXPO_PUBLIC_NAVER_MOBILE_CLIENT_SECRET`, `EXPO_PUBLIC_NAVER_IOS_SCHEME`을 사용합니다. 스킴의 기본값은 `tring-naver`입니다. | `OAUTH_NAVER_CLIENT_IDS`에 클라이언트 ID를 등록합니다. |
+
+**모바일 번들에 포함된 값은 추출할 수 있습니다.** 네이버 SDK 초기화에는 모바일 앱 전용 Client Secret이 필요합니다. 서버 전용 비밀키를 사용하지 마세요. 실제 키를 저장소, 웹 환경 변수, 로그에 남기지 않습니다.
+
+앱은 [백엔드 인증 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#accounts)에 따라 `POST /auth/oauth/{provider}`로 Google·Apple의 ID 토큰 또는 카카오·네이버의 액세스 토큰을 교환합니다. Apple에는 요청별 nonce와 제공된 이름을 함께 보냅니다. 트링 액세스 토큰은 앱 메모리에 두고 리프레시 토큰만 [SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)에 저장합니다. 웹에는 로그인 상태와 사용자 정보만 전달합니다.
+
+현재 로그인 성공 후 원래 화면으로 돌아오는 단계까지 지원합니다. 앱 재실행 후 세션 복원, 갱신, 로그아웃과 사용자별 일정 API 연결은 후속 작업입니다. [검증 방법과 실제 확인 범위](.agents/skills/tring-architecture/references/verification.md#앱-로그인-검증)를 참고하세요.
+
 ### 로컬에서 웹뷰 확인
 
 Expo 개발 빌드에서 `mobile/.env`에 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 설정합니다. 서버와 웹뷰 연결을 확인할 간단한 페이지를 로컬에서 실행합니다.

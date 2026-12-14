@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { ApiError, saveDdayMutation, toDday } from './api';
 import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
 import { formatDdayLabel, getDdayDateError, getDdayNameError, maxDdayNameLength, parseDdayDate, type Dday } from './dday';
+import { dataEnabled } from './mode';
 
 type Field = 'title' | 'date';
 type Errors = Partial<Record<Field, string>>;
@@ -23,7 +24,7 @@ export function DdayForm({ existing, initialDate, onSaved }: DdayFormProps) {
   const [errors, setErrors] = useState<Errors>({});
   const dateError = editedDate === undefined ? getDdayDateError(initialDate) : errors.date;
   const [preview, setPreview] = useState<Preview | null>(null);
-  const options = import.meta.env.DEV ? saveDdayMutation(existing) : undefined;
+  const options = dataEnabled ? saveDdayMutation(existing) : undefined;
   const save = useMutation(options ?? {});
   const pending = useIsMutating({ mutationKey: options?.mutationKey }) > 0;
   const missing = Boolean(existing) && save.error instanceof ApiError && save.error.status === 404;
@@ -60,7 +61,7 @@ export function DdayForm({ existing, initialDate, onSaved }: DdayFormProps) {
     }
 
     setErrors({});
-    if (!import.meta.env.DEV || event.nativeEvent.submitter?.getAttribute('value') !== 'save') {
+    if (!dataEnabled || event.nativeEvent.submitter?.getAttribute('value') !== 'save') {
       setPreview({ title: name, date });
       return;
     }
@@ -136,7 +137,7 @@ export function DdayForm({ existing, initialDate, onSaved }: DdayFormProps) {
       ) : null}
       <div className="dday-form-actions">
         <button type="submit" value="preview" className="dday-submit" disabled={pending}>미리보기</button>
-        {import.meta.env.DEV ? (
+        {dataEnabled ? (
           <button type="submit" value="save" className="dday-submit" aria-live="polite" disabled={pending || missing}>
             {pending ? '저장 중…' : save.isError && !missing ? '다시 시도' : '저장'}
           </button>

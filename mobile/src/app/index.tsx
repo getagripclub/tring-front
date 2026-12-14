@@ -6,6 +6,7 @@ import { URL } from 'react-native-url-polyfill';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { appReadyMessage, getDetailId, readWebMessage, sendToWeb } from '../bridge';
+import { nativeAuth } from '../native-auth';
 import { getWebUrl } from '../web-url';
 
 const webUrl = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL, URL, __DEV__);
@@ -20,6 +21,12 @@ export default function Index() {
   const { ddayId } = useLocalSearchParams<{ ddayId?: string }>();
   const detailPath = typeof ddayId === 'string' ? `/ddays/${ddayId}` : '';
   const pendingPath = getDetailId(detailPath) ? detailPath : undefined;
+
+  useEffect(() => nativeAuth.subscribe((state) => {
+    if (webUrl && bridgeReady.current) {
+      webView.current?.injectJavaScript(sendToWeb(webUrl.origin, state));
+    }
+  }), []);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -51,16 +58,19 @@ export default function Index() {
   }
 
   function handleWebMessage({ nativeEvent }: WebViewMessageEvent) {
+    if ('isTopFrame' in nativeEvent && nativeEvent.isTopFrame === false) return;
     if (!webUrl || getWebUrl(nativeEvent.url, URL, __DEV__)?.origin !== webUrl.origin) return;
 
     const message = readWebMessage(nativeEvent.data);
     if (message?.type === 'web-ready') {
       bridgeReady.current = true;
       const script = pendingPath
-        ? sendToWeb(webUrl.origin, appReadyMessage, { type: 'open-dday', path: pendingPath })
-        : sendToWeb(webUrl.origin, appReadyMessage);
+        ? sendToWeb(webUrl.origin, appReadyMessage, nativeAuth.current(), { type: 'open-dday', path: pendingPath })
+        : sendToWeb(webUrl.origin, appReadyMessage, nativeAuth.current());
 
       webView.current?.injectJavaScript(script);
+    } else if (message?.type === 'sign-in' && bridgeReady.current) {
+      void nativeAuth.signIn(message.provider);
     } else if (message?.type === 'dday-opened' && bridgeReady.current && message.path === pendingPath) {
       router.setParams({ ddayId: undefined });
     } else if (message?.type === 'navigation-state' && bridgeReady.current) {
@@ -85,8 +95,9 @@ export default function Index() {
           source={{ uri: webUrl.href }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={({ isTopFrame, url }) => {
+            if (isTopFrame === false) return false;
             if (getWebUrl(url, URL, __DEV__)?.origin === webUrl.origin) return true;
-            if (isTopFrame !== false) openExternal(url);
+            openExternal(url);
             return false;
           }}
           onOpenWindow={({ nativeEvent }) => openExternal(nativeEvent.targetUrl)}

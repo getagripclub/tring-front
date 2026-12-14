@@ -59,6 +59,20 @@ test('parses only boolean back-navigation capabilities', () => {
   }
 });
 
+test('accepts only provider selection without credentials or custom destinations', () => {
+  assert.ok(appReadyMessage.capabilities.includes('auth'));
+  for (const provider of ['google', 'apple', 'kakao', 'naver']) {
+    const request = { type: 'sign-in', provider };
+    assert.deepEqual(readWebMessage(JSON.stringify(request)), request);
+  }
+  for (const fields of [
+    {}, { provider: null }, { provider: 'github' }, { provider: ['apple'] },
+    { provider: 'google', token: 'injected' }, { provider: 'naver', url: 'https://outside.test' },
+  ]) {
+    assert.equal(readWebMessage(JSON.stringify({ type: 'sign-in', ...fields })), undefined);
+  }
+});
+
 test('redirects supported app links and routes to the detail parameter', () => {
   for (const link of [
     'tring-dev:///ddays/qa_72-check',

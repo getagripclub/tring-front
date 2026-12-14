@@ -1,17 +1,21 @@
+import { isProvider, type Provider } from './auth-config.ts';
+import type { AuthState } from './auth.ts';
+
 const bridgeVersion = 1;
 
 type WebMessage =
   | { type: 'web-ready' }
+  | { type: 'sign-in'; provider: Provider }
   | { type: 'dday-opened'; path: string }
   | { type: 'navigation-state'; canGoBack: boolean };
 
 export const appReadyMessage = {
   type: 'app-ready',
   version: bridgeVersion,
-  capabilities: ['open-dday'],
+  capabilities: ['open-dday', 'auth'],
 } as const;
 
-type AppMessage = typeof appReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' };
+type AppMessage = typeof appReadyMessage | AuthState | { type: 'open-dday'; path: string } | { type: 'go-back' };
 
 export function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
@@ -43,6 +47,11 @@ export function readWebMessage(data: string): WebMessage | undefined {
 
     if (message.type === 'web-ready' && 'version' in message && message.version === bridgeVersion) {
       return { type: message.type };
+    }
+
+    if (message.type === 'sign-in' && 'provider' in message && isProvider(message.provider) &&
+        Object.keys(message).length === 2) {
+      return { type: message.type, provider: message.provider };
     }
 
     if (message.type === 'dday-opened' && 'path' in message && typeof message.path === 'string' && getDetailId(message.path)) {

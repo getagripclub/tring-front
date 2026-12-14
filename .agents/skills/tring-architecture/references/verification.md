@@ -9,12 +9,22 @@
 | `pnpm -r typecheck`                                                    | 웹과 앱의 TypeScript 검사                   |
 | `node --test mobile/tests/web-url.test.mjs`                            | 모드별 허용 URL과 잘못된 주소 거부 검사     |
 | `node --test mobile/tests/bridge.test.mjs`                             | 브리지 메시지, 딥링크 경로, 출처·프레임 검사 |
+| `node --test mobile/tests/auth.test.mjs`                               | 네 제공자 설정, HTTPS 교환, 취소·중복·오류와 토큰 전달 범위 검사 |
 | `node --test web/tests/calendar.test.mjs`                             | 서울 날짜 경계와 월 이동, 달력 날짜 배치 검사 |
 | `node --test web/tests/dday.test.mjs`                                 | 기준일 유효성, 윤년, 서울 기준 디데이 계산 |
 | `node --test web/tests/api.test.mjs`                                  | MSW 월간·목록·상세 응답, 날짜·페이지 경계와 HTTP 오류 검사 |
 | `pnpm --filter tring-web build`                                        | 웹 타입 검사와 `web/dist/` 정적 산출물 생성 |
 | `pnpm --filter tring-web preview`                                      | 웹 빌드 산출물을 브라우저에서 확인          |
 | `pnpm --filter tring-mobile ios`, `pnpm --filter tring-mobile android` | 플랫폼별 개발 빌드를 설치하고 앱에서 확인   |
+
+## 앱 로그인 검증
+
+1. 모드를 비워 기본 개발 서버에서 MSW 달력과 디데이가 열리는지 확인한다. 미설정 정적 빌드는 데이터 요청을 보내지 않아야 한다.
+2. [앱 로그인 설정](../../../../README.md#앱-로그인)에 따라 웹과 앱에 `app` 모드를 지정한다. 일반 브라우저에서는 앱 안내, API 주소가 없거나 HTTP인 앱에서는 이용 불가 안내가 나오는지 확인한다. iOS와 Android에 필요한 설정이 없는 제공자를 고를 수 없어야 한다.
+3. 테스트 환경에서는 등록한 형식에 맞는 임시 값으로 네이티브 앱을 빌드한다. iOS URL 스킴과 Apple entitlement, Android 카카오 콜백과 SecureStore 백업 제외 규칙을 확인한다. 브리지의 모의 응답으로 네 제공자 각각에 대해 연속 탭, 취소 후 재시도, 오류 후 재시도, 로그인 성공 후 원래 경로를 확인한다.
+4. 실인증은 별도 OAuth 등록과 HTTPS 서버가 준비된 뒤 각 플랫폼에서 확인한다. 제공자 창에서 취소하면 교환 요청이 없고, 승인하면 지정된 제공자 경로에 POST 한 번만 발생해야 한다. 실패 시 같은 화면에 남고 자동 재시도하지 않아야 한다. 성공하면 웹에는 사용자 정보만 나타나야 한다. 로그, 웹 저장소와 브리지에 토큰이 없는지 확인하고 실제 값을 기록에 남기지 않는다.
+
+임시 설정으로 iOS 27 시뮬레이터 및 Android arm64 디버그 빌드에 성공했고, 빌드 결과의 iOS URL 스킴, Android 카카오 콜백과 백업 제외 규칙을 확인했다. 브라우저에서 모의 브리지로 네 제공자의 로그인, 취소, 재시도 및 원래 화면 복귀를 확인했다. 실계정과 HTTPS 서버를 이용한 인증은 확인하지 않았다.
 
 ## 개발용 API 검증
 
