@@ -11,9 +11,16 @@
 | `node --test mobile/tests/bridge.test.mjs`                             | 브리지 메시지, 딥링크 경로, 출처·프레임 검사 |
 | `node --test web/tests/calendar.test.mjs`                             | 서울 날짜 경계와 월 이동, 달력 날짜 배치 검사 |
 | `node --test web/tests/dday.test.mjs`                                 | 기준일 유효성, 윤년, 서울 기준 디데이 계산 |
+| `node --test web/tests/api.test.mjs`                                  | MSW 월간·목록·상세 응답, 날짜·페이지 경계와 HTTP 오류 검사 |
 | `pnpm --filter tring-web build`                                        | 웹 타입 검사와 `web/dist/` 정적 산출물 생성 |
 | `pnpm --filter tring-web preview`                                      | 웹 빌드 산출물을 브라우저에서 확인          |
 | `pnpm --filter tring-mobile ios`, `pnpm --filter tring-mobile android` | 플랫폼별 개발 빌드를 설치하고 앱에서 확인   |
+
+## 개발용 API 검증
+
+- [개발용 API](../../../../README.md#개발용-api)를 실행하고 브라우저와 iOS·Android WebView가 같은 Vite 주소에서 `/api/schedules?year=2026&month=12`를 요청하도록 한다. 세 응답에 같은 디데이 UUID, 기념일과 공휴일이 있어야 한다.
+- `/ddays`는 웹 목록, `/api/ddays?page=0&size=1`은 JSON 한 건과 `hasNext: true`를 표시한다. 두 번째 페이지에 나온 UUID로 `/ddays/:id`를 열고 `/ddays/verification`과 같은 상세인지 확인한다. 미등록 `/api/unknown`은 404로 끝나야 한다.
+- 정적 빌드의 JS 파일에 MSW와 개발 예시 제목·UUID가 없는지 확인한다. 운영 모드와 실서버 연동은 구분해 기록한다.
 
 ## 월간 달력 검증
 
