@@ -2,12 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { ApiError, ddayQuery, toDday } from './api';
+import { createAuthBridge, type AuthState } from './auth';
 import { getSeoulToday } from './calendar-date';
 import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
 import { DeleteDday } from './DeleteDday';
 import { DdayDetail, DdayList, DdayRetry } from './DdayViews';
 import { resolveExampleId } from './dday-examples';
+import { Login } from './Login';
+import { appMode, dataEnabled, mockMode } from './mode';
 import { MonthCalendar } from './MonthCalendar';
 
 declare global {
@@ -87,31 +90,34 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
   const [savedId, setSavedId] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
+  const [auth, setAuth] = useState<AuthState>({ status: 'connecting', providers: [] });
+  const login = useRef<ReturnType<typeof createAuthBridge> | undefined>(undefined);
+  const showLogin = appMode && auth.status !== 'signed-in';
   const heading = useRef<HTMLHeadingElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const previousPath = useRef(pathname);
   const editParent = getEditParent(pathname);
   const detailId = getDetailId(editParent ?? pathname);
-  const entryId = import.meta.env.DEV && detailId ? resolveExampleId(detailId).toLowerCase() : '';
-  const canLoadDetail = isDdayId(entryId);
+  const entryId = detailId ? (mockMode ? resolveExampleId(detailId) : detailId).toLowerCase() : '';
+  const canLoadDetail = dataEnabled && !showLogin && isDdayId(entryId);
   const detail = useQuery({
     ...ddayQuery(entryId), enabled: canLoadDetail, select: toDday,
     refetchOnWindowFocus: !editParent,
     refetchOnReconnect: !editParent,
   });
-  const isMissingDetail = !canLoadDetail || (detail.error instanceof ApiError && detail.error.status === 404);
+  const isMissingDetail = !isDdayId(entryId) || (!appMode && !dataEnabled) || (detail.error instanceof ApiError && detail.error.status === 404);
   const isDdayList = pathname === ddayListPath;
   const isDdayEntry = pathname === ddayEntryPath;
   const isForm = isDdayEntry || Boolean(editParent);
   const backPath = getBackPath(pathname);
-  const canGoBack = Boolean(backPath);
+  const canGoBack = !showLogin && Boolean(backPath);
   const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
     editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
     isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링';
 
   useEffect(() => {
-    document.title = canGoBack ? `${headingText} | 트링` : '트링(TRING)';
-  }, [canGoBack, headingText]);
+    document.title = showLogin ? '로그인 | 트링' : canGoBack ? `${headingText} | 트링` : '트링(TRING)';
+  }, [canGoBack, headingText, showLogin]);
 
   useLayoutEffect(() => {
     const initial = window.history.scrollRestoration;
@@ -121,7 +127,7 @@ export function App() {
 
   useLayoutEffect(() => {
     const previous = previousPath.current;
-    if (previous === pathname) return;
+    if (showLogin || previous === pathname) return;
     previousPath.current = pathname;
 
     const destination = window.history.state?.tringReturn;
@@ -136,7 +142,7 @@ export function App() {
       { opacity: 1, transform: 'translateX(0)' },
     ], { duration: entering ? 200 : 175, easing: 'cubic-bezier(.2,.75,.25,1)' });
     return () => transition?.cancel();
-  }, [pathname]);
+  }, [pathname, showLogin]);
 
   useEffect(() => {
     if (!savedId) return;
@@ -152,6 +158,8 @@ export function App() {
 
   useEffect(() => {
     const bridge = window.top === window ? window.ReactNativeWebView : undefined;
+    const authBridge = appMode ? createAuthBridge(bridge, setAuth) : undefined;
+    login.current = authBridge;
     let canOpenDday = false;
     let pendingDetail: string | undefined;
 
@@ -170,9 +178,13 @@ export function App() {
       if (!message || typeof message !== 'object' || !('type' in message)) return;
 
       if (message.type === 'app-ready') {
-        canOpenDday = 'version' in message && message.version === bridgeVersion &&
-          'capabilities' in message && Array.isArray(message.capabilities) && message.capabilities.includes('open-dday');
+        const capabilities = 'version' in message && message.version === bridgeVersion &&
+          'capabilities' in message && Array.isArray(message.capabilities) ? message.capabilities : [];
+        canOpenDday = capabilities.includes('open-dday');
         setAppConnected(canOpenDday);
+        authBridge?.setSupported(capabilities.includes('auth'));
+      } else if (message.type === 'auth-state') {
+        authBridge?.receive(message);
       }
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
@@ -206,6 +218,7 @@ export function App() {
     }
 
     return () => {
+      login.current = undefined;
       window.removeEventListener('popstate', updatePath);
       window.removeEventListener('tring:app-message', handleAppMessage);
     };
@@ -241,6 +254,8 @@ export function App() {
     setPathname(window.location.pathname);
   }
 
+  if (showLogin) return <Login state={auth} onSignIn={(provider) => login.current?.signIn(provider)} />;
+
   const today = getSeoulToday();
   const backLinkText = editParent ? '취소' : backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
     detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
@@ -260,7 +275,7 @@ export function App() {
               <span aria-hidden="true">+</span>디데이 추가
             </a>
           ) : null}
-          {import.meta.env.DEV && detailId && !editParent && detail.isSuccess ? (
+          {dataEnabled && detailId && !editParent && detail.isSuccess ? (
             <a className="dday-edit" href={`${pathname}/edit`} onClick={navigate}>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                 <path d="M4 16 17 3l4 4L8 20l-5 1 1-5ZM14 6l4 4" />
@@ -280,6 +295,8 @@ export function App() {
       ) : detailId ? (
         isMissingDetail ? (
           backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
+        ) : !dataEnabled ? (
+          <p className="dday-notice" role="status">현재 앱에서는 디데이 내용을 조회할 수 없어요.</p>
         ) : detail.isPending ? (
           <p className="dday-notice" role="status">디데이를 불러오는 중입니다.</p>
         ) : detail.isError ? (
@@ -290,7 +307,7 @@ export function App() {
           <>
             <DdayDetail entry={detail.data} today={today} />
             {savedId === entryId ? <p className="dday-updated" role="status">수정했습니다.</p> : null}
-            {import.meta.env.DEV ? (
+            {dataEnabled ? (
               <DeleteDday key={pathname} entry={detail.data} dialog={deleteDialog} onDeleted={handleDeleted} />
             ) : null}
           </>
@@ -317,7 +334,7 @@ export function App() {
           <a href={getDdayDetailPath(savedId)} onClick={navigate}>상세 보기</a>
         </div>
       ) : null}
-      {import.meta.env.DEV ? (
+      {mockMode ? (
         <footer className="bridge-verification">
           {!canGoBack ? <a href={exampleDetail} onClick={navigate}>검증용 디데이 열기</a> : null}
           {appConnected ? <p role="status">앱 연결됨</p> : null}

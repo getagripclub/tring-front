@@ -1,8 +1,6 @@
 import { once } from 'node:events';
-import { createServer } from '@msw/serve';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { createHandlers } from './mocks/handlers.ts';
 
 export default defineConfig({
   plugins: [
@@ -10,6 +8,9 @@ export default defineConfig({
     {
       name: 'tring-mock-api',
       async configureServer({ config, httpServer }) {
+        if (config.env.VITE_TRING_MODE) return;
+        const { createServer } = await import('@msw/serve');
+        const { createHandlers } = await import('./mocks/handlers.ts');
         const mock = createServer(...createHandlers());
         mock.listen(0, '127.0.0.1');
         await once(mock, 'listening');

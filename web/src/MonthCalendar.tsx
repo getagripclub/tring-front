@@ -6,6 +6,7 @@ import { DdayRetry } from './DdayViews';
 import { groupSchedules, scheduleQuery } from './api';
 import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
 import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
+import { dataEnabled } from './mode';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -27,7 +28,7 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
   const next = shiftMonth(selectedDate, 1);
   const cells = getMonthCells(selectedDate);
   const weeks = Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, (week + 1) * 7));
-  const enabled = import.meta.env.DEV && isCalendarMonth(selectedDate);
+  const enabled = dataEnabled && isCalendarMonth(selectedDate);
   const schedule = useQuery({ ...scheduleQuery(selectedDate), enabled, select: groupSchedules });
   const days = schedule.isError ? undefined : schedule.data;
   const selected = days?.get(selectedDate.day);

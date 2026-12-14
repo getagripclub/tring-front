@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+def auth = new Properties()
+def authFile = rootProject.file('../.env.native')
+if (authFile.exists()) authFile.withInputStream { auth.load(it) }
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -94,6 +97,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "0.1.0"
+        manifestPlaceholders.tringKakaoScheme = auth.getProperty('TRING_KAKAO_SCHEME', 'tring-kakao-disabled')
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
