@@ -14,13 +14,14 @@ function isSameDate(first: CalendarDate, second: CalendarDate): boolean {
 }
 
 type MonthCalendarProps = {
+  savedId?: string;
   selectedDate: CalendarDate;
   onSelectDate: (date: CalendarDate) => void;
   ddayAction: ReactNode;
   onNavigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
-export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNavigate }: MonthCalendarProps) {
+export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNavigate, savedId }: MonthCalendarProps) {
   const today = getSeoulToday();
   const previous = shiftMonth(selectedDate, -1);
   const next = shiftMonth(selectedDate, 1);
@@ -128,6 +129,7 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
         ) : null}
       </section>
       <CalendarAgenda
+        savedId={savedId}
         date={selectedDate}
         today={today}
         ddays={selected?.ddays ?? []}

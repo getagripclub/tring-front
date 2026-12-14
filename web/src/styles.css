@@ -348,14 +348,15 @@ body {
   100% { transform: scale(1); }
 }
 
-body:has(.dday-index, .dday-detail) {
+body:has(.dday-index, .dday-detail, .dday-entry) {
   overflow-x: clip;
   background: linear-gradient(#f5f1fc, #fcfbfe 24rem) no-repeat;
   background-color: #fcfbfe;
 }
 
 .dday-index,
-.dday-detail {
+.dday-detail,
+.dday-entry {
   padding-block-start: 1rem;
   overflow-wrap: anywhere;
   word-break: keep-all;
@@ -399,7 +400,8 @@ body:has(.dday-index, .dday-detail) {
 }
 
 .dday-index h1,
-.dday-detail h1 {
+.dday-detail h1,
+.dday-entry h1 {
   margin-block-end: 1.125rem;
   font-size: 1.75rem;
   letter-spacing: -0.035em;
@@ -523,7 +525,7 @@ body:has(.dday-index, .dday-detail) {
   cursor: wait;
 }
 
-:is(.dday-index, .dday-detail, .calendar-page) :is(button, a):focus-visible {
+.page :is(button, a):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }
@@ -532,98 +534,224 @@ body:has(.dday-index, .dday-detail) {
   outline-offset: -2px;
 }
 
-:is(.dday-index, .dday-detail, .calendar-page) :is(button, a):active {
+.page :is(button, a):active {
   filter: brightness(0.95);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.dday-index, .dday-detail, .calendar-page) :is(button, a) {
+  .page :is(button, a) {
     transition: transform 220ms cubic-bezier(.2, 1.6, .35, 1);
   }
 
-  :is(.dday-index, .dday-detail, .calendar-page) :is(button, a):active {
+  .page :is(button, a):active {
     transform: scale(0.97);
     transition: transform 65ms ease-out;
   }
 }
 
-.dday-form {
+.dday-entry .dday-nav {
+  margin-block-end: 0.875rem;
+}
+
+.dday-form,
+.dday-field {
   display: grid;
-  gap: 1.25rem;
-  margin-block-end: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
 }
 
 .dday-field {
-  --color-error: #a32d45;
-  display: grid;
   gap: 0.375rem;
-  min-inline-size: 0;
+}
+
+.dday-field-header,
+.dday-form-actions,
+.dday-preview,
+.dday-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
 }
 
 .dday-field label {
-  font-weight: 700;
+  font-weight: 650;
+}
+
+.dday-field label span {
+  color: var(--color-primary);
+}
+
+.dday-field-header > span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .dday-field input,
 .dday-submit {
   box-sizing: border-box;
   min-inline-size: 0;
-  min-block-size: 3rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--color-muted);
-  border-radius: 0.625rem;
-  background-color: white;
+  min-block-size: 3.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #ccc2da;
+  border-radius: 0.875rem;
+  background: white;
   color: var(--color-text);
   font: inherit;
 }
 
-.dday-field input:focus-visible,
-.dday-submit:focus-visible {
+.dday-field input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: max(16px, 1rem);
+  scroll-margin-block: 5rem;
+}
+
+.dday-field input[type='date'] {
+  appearance: none;
+  display: block;
+}
+
+.dday-field input::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+
+.dday-field input::placeholder {
+  color: #71657e;
+}
+
+.dday-field input:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 .dday-field input[aria-invalid='true'] {
-  border-color: var(--color-error);
+  border-color: #a32d45;
 }
 
 .dday-error {
   margin: 0;
-  color: var(--color-error);
-  font-size: 0.875rem;
+  color: #a32d45;
+  font-size: 0.9375rem;
+}
+
+.dday-form-actions {
+  padding-block: 0.625rem max(0.625rem, env(safe-area-inset-bottom));
+  scroll-margin-block-end: 2rem;
 }
 
 .dday-submit {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary);
-  color: white;
+  flex: 1 1 4.5rem;
+  padding-inline: 0.5rem;
+  color: var(--color-primary);
   font-weight: 700;
   cursor: pointer;
 }
 
+.dday-submit:last-child {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+
+.dday-submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+@media (max-height: 600px), (max-width: 480px) {
+  .dday-entry {
+    padding-block-start: 0.375rem;
+    padding-block-end: 5rem;
+  }
+
+  .dday-entry .dday-nav,
+  .dday-entry h1 {
+    margin-block-end: 0.5rem;
+  }
+
+  .dday-form {
+    gap: 0.75rem;
+  }
+
+  .dday-form-actions {
+    padding-block-start: 0.25rem;
+  }
+
+  .dday-field input,
+  .dday-submit {
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+  }
+}
+
 .dday-preview {
-  margin-block-end: 1rem;
   padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.625rem;
-  overflow-wrap: anywhere;
+  border-radius: 1rem;
+  background: #f2ecfc;
 }
 
 .dday-preview h2,
-.dday-preview p {
-  margin-block: 0 0.25rem;
-}
-
-.dday-preview h2 {
+.dday-preview time {
+  margin: 0;
   color: var(--color-muted);
   font-size: 0.875rem;
 }
 
-.dday-preview .dday-label {
-  margin-block: 0.5rem 0;
-  color: var(--color-primary);
-  font-size: 1.375rem;
+.dday-preview p {
+  margin-block: 0.25rem;
+  font-size: 1.125rem;
   font-weight: 700;
+}
+
+.dday-preview strong {
+  color: #65409e;
+  font-size: 1.375rem;
+}
+
+.dday-saved {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  max-width: 28rem;
+  padding: 0.25rem 1rem;
+  margin: auto;
+  border-radius: 1rem;
+  background: #342644;
+  color: white;
+  box-shadow: 0 0.625rem 1.25rem #42266926;
+}
+
+.dday-saved a {
+  color: #e1cfff;
+  font-weight: 700;
+}
+
+.page [data-saved='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dday-preview,
+  .dday-saved {
+    animation: appear 180ms ease-out;
+  }
+
+  .page [data-saved='true'] {
+    animation: saved 800ms ease-out;
+  }
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes saved {
+  from { background: #decef9; }
 }
 
 .bridge-verification {

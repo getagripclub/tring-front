@@ -1,6 +1,17 @@
-import { utcDate, type CalendarDate } from './calendar-date.ts';
+import { isCalendarMonth, utcDate, type CalendarDate } from './calendar-date.ts';
 
 export type Dday = { id: string; name: string; date: CalendarDate };
+export const maxDdayNameLength = 100;
+
+export function getDdayNameError(name: string): string | undefined {
+  if (!name.trim()) return '제목을 입력해 주세요.';
+  if (name.trim().length > maxDdayNameLength) return `제목은 ${maxDdayNameLength}자 이하로 입력해 주세요.`;
+}
+
+export function getDdayDateError(date: CalendarDate | null): string | undefined {
+  if (!date) return '유효한 기준일을 입력해 주세요.';
+  if (!isCalendarMonth(date)) return '1900년 1월 1일부터 2100년 12월 31일까지 입력해 주세요.';
+}
 
 export function isDdayId(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);

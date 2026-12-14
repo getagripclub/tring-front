@@ -19,7 +19,9 @@
 
 월간 일정은 연도와 월로 조회한다. 1900년 1월부터 2100년 12월까지 이동과 조회를 허용한다. 월을 바꾸면 이전 요청을 취소하고 해당 월의 1일을 선택한다. 달력 칸과 선택일 목록은 월간 응답을 일자별로 묶은 같은 데이터를 사용한다. `kind`는 일정 종류, `isHoliday`는 공휴일 여부를 나타낸다. 종류별 표시와 범례는 모양과 색을 함께 사용하며 날짜 버튼의 접근 가능한 이름에 종류별 개수가 포함된다. [월간 달력](../../../../web/src/MonthCalendar.tsx) · [선택일 일정](../../../../web/src/CalendarAgenda.tsx) · [백엔드 일정 모델](https://github.com/getagripclub/tring-backend/blob/main/src/main/kotlin/club/getagrip/dday/schedule/ScheduleModels.kt)
 
-`/dday/new`는 달력에서 고른 날짜를 기준일로 받아 입력과 미리보기를 제공한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 양끝 공백을 제거한 제목의 100자 제한과 `YYYY-MM-DD` 기준일은 백엔드의 디데이 입력 계약에 맞춘다. 폼 값은 화면의 미리보기에만 사용한다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)
+`/dday/new`는 달력에서 고른 날짜를 기준일로 사용한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 앞뒤 공백을 제거한 제목은 1~100자이고 기준일은 `1900-01-01`부터 `2100-12-31`까지다. 이 연도 제한은 입력에만 적용해 범위 밖의 기존 기록도 조회할 수 있다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)
+
+개발 모드의 저장은 `POST /ddays`에 `name`과 `date`를 보낸다. 저장 중에는 재제출을 막고 자동으로 다시 보내지 않는다. 성공하면 상세와 해당 월의 캐시를 갱신하고 목록과 월간 일정을 다시 조회하도록 표시한다. 폼을 벗어난 경우에는 캐시만 갱신한다. 정적 빌드에서는 미리보기만 제공한다.
 
 `/ddays`와 `/ddays/:id`는 미리보기와 같은 날짜 계산을 사용한다. 목록에서 입력 화면을 열면 서울 기준 오늘을 기준일로 넣는다. 개발 모드의 달력과 목록은 공통 UUID로 상세를 연다. 기존 `/ddays/verification`과 `/ddays/calendar-review` 링크도 개발 모드에서 같은 예시로 연결된다. 배포용 빌드에서는 빈 목록과 상세를 찾을 수 없다는 안내를 표시한다. [목록과 상세](../../../../web/src/DdayViews.tsx) · [개발용 예시](../../../../web/src/dday-examples.ts)
 

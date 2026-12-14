@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { getResponse } from 'msw';
 
 import { createHandlers } from '../mocks/handlers.ts';
-import { ApiError, collectDdays, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
+import { ApiError, collectDdays, createDdayMutation, ddayListQuery, ddayQuery, groupSchedules, request, scheduleQuery, toDday } from '../src/api.ts';
+import { isDdayId } from '../src/dday.ts';
 import { resolveExampleId } from '../src/dday-examples.ts';
 
 function setup(t) {
@@ -137,6 +138,60 @@ test('목록을 조회하지 않고 상세만 열고 실패하면 같은 ID로 �
   await assert.rejects(client.fetchQuery(ddayQuery(id)), { status: 503 });
   assert.equal((await client.fetchQuery(ddayQuery(id))).id, id);
   assert.deepEqual(fetch.mock.calls.map(({ arguments: [path] }) => path), [`/api/ddays/${id}`, `/api/ddays/${id}`]);
+});
+
+test('등록한 디데이 한 건을 월간·목록·상세로 다시 읽고 서버를 새로 만들면 초기화한다', async (t) => {
+  const client = setup(t);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T15:00:00.123Z') });
+  const month = scheduleQuery({ year: 2026, month: 12 });
+  const list = ddayListQuery();
+  await client.fetchQuery(month);
+  await client.fetchInfiniteQuery(list);
+  const create = new MutationObserver(client, createDdayMutation());
+  const saved = await create.mutate({ name: '  시험  ', date: '2026-12-18' });
+  assert.equal((await fetch.mock.calls.at(-1).result).status, 201);
+  assert.ok(isDdayId(saved.id));
+  assert.deepEqual(saved, {
+    id: saved.id, name: '시험', date: '2026-12-18', days: 4,
+    createdAt: '2026-12-14T00:00:00.123+09:00', updatedAt: '2026-12-14T00:00:00.123+09:00',
+  });
+  assert.deepEqual(client.getQueryData(ddayQuery(saved.id).queryKey), saved);
+  assert.deepEqual(client.getQueryData(month.queryKey).ddays.at(-1), saved);
+  assert.equal(client.getQueryState(list.queryKey).isInvalidated, true);
+  assert.deepEqual(await request(`/ddays/${saved.id}`), saved);
+  const page = await request('/ddays');
+  assert.equal(page.totalElements, 3);
+  assert.deepEqual(page.content[1], saved);
+  assert.deepEqual((await request('/schedules?year=2026&month=12')).ddays[1], saved);
+  const reset = await getResponse(createHandlers(), new Request('http://localhost/ddays'), { baseUrl: 'http://localhost' });
+  assert.equal((await reset.json()).totalElements, 2);
+});
+
+test('등록 요청이 실패하면 자동으로 다시 보내지 않는다', async (t) => {
+  const client = setup(t);
+  fetch.mock.mockImplementationOnce(async () => Response.json({ error: 'unavailable' }, { status: 503 }));
+  const create = new MutationObserver(client, createDdayMutation());
+  const input = { name: '시험', date: '2026-12-18' };
+  await assert.rejects(create.mutate(input), { status: 503 });
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal((await create.mutate(input)).name, input.name);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('공백, 너무 긴 제목과 잘못된 기준일로는 디데이를 추가할 수 없다', async (t) => {
+  const client = setup(t);
+  const create = new MutationObserver(client, createDdayMutation());
+  for (const input of [
+    { name: '   ', date: '2000-02-29' }, { name: '가'.repeat(101), date: '2000-02-29' },
+    ...['', '1899-12-31', '2101-01-01', '1900-02-29', '2100-02-29'].map((date) => ({ name: '시험', date })),
+  ]) {
+    await assert.rejects(create.mutate(input), { status: 400 });
+  }
+  assert.equal((await request('/ddays')).totalElements, 2);
+  for (const date of ['1900-01-01', '2100-12-31', '2000-02-29']) {
+    const saved = await create.mutate({ name: '가'.repeat(100), date });
+    assert.equal(saved.date, date);
+  }
 });
 
 test('월간 일정은 누락한 연도와 월을 순서대로 안내한다', async (t) => {

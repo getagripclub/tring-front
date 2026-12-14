@@ -18,7 +18,7 @@ function DdayDate({ date }: { date: CalendarDate }) {
   return <time dateTime={formatIsoCalendarDate(date)}>{formatCalendarDate(date)}</time>;
 }
 
-export function DdayList({ onNavigate }: { onNavigate: MouseEventHandler<HTMLAnchorElement> }) {
+export function DdayList({ onNavigate, savedId }: { onNavigate: MouseEventHandler<HTMLAnchorElement>; savedId?: string }) {
   const list = useInfiniteQuery({ ...ddayListQuery(), enabled: import.meta.env.DEV, select: collectDdays });
   const today = getSeoulToday();
 
@@ -41,7 +41,7 @@ export function DdayList({ onNavigate }: { onNavigate: MouseEventHandler<HTMLAnc
       <ul className="dday-list">
         {list.data.map(({ id, name, date }) => (
           <li key={id}>
-            <a className="dday-card" href={getDdayDetailPath(id)} onClick={onNavigate}>
+            <a className="dday-card" data-saved={savedId === id} href={getDdayDetailPath(id)} onClick={onNavigate}>
               <span className="dday-card-info">
                 <span className="dday-card-name">{name}</span>
                 <DdayDate date={date} />

@@ -2,7 +2,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { getSeoulToday } from '../src/calendar-date.ts';
-import { formatDdayLabel, parseDdayDate } from '../src/dday.ts';
+import { formatDdayLabel, getDdayDateError, getDdayNameError, parseDdayDate } from '../src/dday.ts';
+
+test('입력 폼은 제목 양쪽 공백을 제외하고 100자까지 허용한다', () => {
+  assert.ok(getDdayNameError('   '));
+  assert.ok(getDdayNameError('가'.repeat(101)));
+  assert.equal(getDdayNameError(`  ${'가'.repeat(100)}  `), undefined);
+});
+
+test('입력 폼은 유효한 날짜 중 1900년부터 2100년까지만 허용한다', () => {
+  for (const value of ['1899-12-31', '2101-01-01', '1900-02-29', '2100-02-29', '']) {
+    assert.ok(getDdayDateError(parseDdayDate(value)), value);
+  }
+  for (const value of ['1900-01-01', '2100-12-31', '2000-02-29']) {
+    assert.equal(getDdayDateError(parseDdayDate(value)), undefined, value);
+  }
+});
 
 test('parses valid dates and preserves early calendar years', () => {
   assert.deepEqual(parseDdayDate('0001-01-01'), { year: 1, month: 1, day: 1 });

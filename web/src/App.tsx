@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'r
 
 import { ApiError, ddayQuery, toDday } from './api';
 import { getSeoulToday } from './calendar-date';
-import { isDdayId } from './dday';
+import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
 import { DdayDetail, DdayList, DdayRetry } from './DdayViews';
 import { resolveExampleId } from './dday-examples';
@@ -74,6 +74,7 @@ function shouldFollowLink(event: MouseEvent<HTMLAnchorElement>): boolean {
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
+  const [savedId, setSavedId] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
@@ -109,13 +110,20 @@ export function App() {
     (link ?? heading.current)?.focus({ preventScroll: true });
     window.scrollTo(0, destination?.scrollY ?? 0);
 
-    if (!(detailId || getDetailId(previous)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!(isFormOrDetail(pathname) || isFormOrDetail(previous)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const entering = isFormOrDetail(pathname);
     const transition = heading.current?.closest('main')?.animate([
-      { opacity: 0.55, transform: `translateX(${detailId ? 18 : -14}px)` },
+      { opacity: 0.55, transform: `translateX(${entering ? 18 : -14}px)` },
       { opacity: 1, transform: 'translateX(0)' },
-    ], { duration: detailId ? 200 : 175, easing: 'cubic-bezier(.2,.75,.25,1)' });
+    ], { duration: entering ? 200 : 175, easing: 'cubic-bezier(.2,.75,.25,1)' });
     return () => transition?.cancel();
-  }, [detailId, pathname]);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!savedId) return;
+    const timer = window.setTimeout(() => setSavedId(undefined), 3500);
+    return () => window.clearTimeout(timer);
+  }, [savedId]);
 
   useEffect(() => {
     if (appConnected && window.top === window) {
@@ -170,7 +178,16 @@ export function App() {
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     if (!shouldFollowLink(event)) return;
     event.preventDefault();
+    setSavedId(undefined);
     showPage(event.currentTarget.pathname);
+    setPathname(window.location.pathname);
+  }
+
+  function handleSaved(entry: Dday) {
+    if (window.location.pathname !== ddayEntryPath) return;
+    if (backPath === calendarPath) setSelectedDate(entry.date);
+    setSavedId(entry.id);
+    goBackOnePage();
     setPathname(window.location.pathname);
   }
 
@@ -186,8 +203,8 @@ export function App() {
     detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
 
   return (
-    <main className={`page${isDdayList ? ' dday-index' : detailId ? ' dday-detail' : isDdayEntry ? '' : ' calendar-page'}`}>
-      {backPath && !isDdayEntry ? (
+    <main className={`page${isDdayList ? ' dday-index' : detailId ? ' dday-detail' : isDdayEntry ? ' dday-entry' : ' calendar-page'}`}>
+      {backPath ? (
         <nav className="dday-nav" aria-label="디데이">
           <a className="dday-back" href={backPath} onClick={goBack}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
@@ -206,9 +223,9 @@ export function App() {
         {headingText}
       </h1>
       {isDdayEntry ? (
-        <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} />
+        <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} onSaved={handleSaved} />
       ) : isDdayList ? (
-        <DdayList onNavigate={navigate} />
+        <DdayList onNavigate={navigate} savedId={savedId} />
       ) : detailId ? (
         isMissingDetail ? (
           backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
@@ -221,6 +238,7 @@ export function App() {
         )
       ) : (
         <MonthCalendar
+          savedId={savedId}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           onNavigate={navigate}
@@ -234,9 +252,10 @@ export function App() {
           }
         />
       )}
-      {isDdayEntry && backPath ? (
-        <div>
-          <a href={backPath} onClick={goBack}>{backLinkText}</a>
+      {savedId && !isFormOrDetail(pathname) ? (
+        <div className="dday-saved" role="status">
+          디데이를 저장했습니다.
+          <a href={getDdayDetailPath(savedId)} onClick={navigate}>상세 보기</a>
         </div>
       ) : null}
       {import.meta.env.DEV ? (
