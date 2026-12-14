@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { URL } from 'react-native-url-polyfill';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
-import { appReadyMessage, getDetailId, readWebMessage, sendToWeb } from '../bridge';
+import { appReadyMessage, getDetailId, readWebMessage, sendToAppPage, sendToWeb } from '../bridge';
 import { nativeAuth } from '../native-auth';
 import { getWebUrl } from '../web-url';
 
@@ -17,14 +17,15 @@ export default function Index() {
   const canGoBack = useRef(false);
   const canGoBackInWeb = useRef(false);
   const bridgeReady = useRef(false);
+  const appPage = useRef<string | undefined>(undefined);
   const router = useRouter();
   const { ddayId } = useLocalSearchParams<{ ddayId?: string }>();
   const detailPath = typeof ddayId === 'string' ? `/ddays/${ddayId}` : '';
   const pendingPath = getDetailId(detailPath) ? detailPath : undefined;
 
   useEffect(() => nativeAuth.subscribe((state) => {
-    if (webUrl && bridgeReady.current) {
-      webView.current?.injectJavaScript(sendToWeb(webUrl.origin, state));
+    if (webUrl && appPage.current) {
+      webView.current?.injectJavaScript(sendToAppPage(webUrl.origin, appPage.current, state));
     }
   }), []);
 
@@ -54,6 +55,7 @@ export default function Index() {
     canGoBack.current = false;
     canGoBackInWeb.current = false;
     bridgeReady.current = false;
+    appPage.current = undefined;
     setLoadFailed(true);
   }
 
@@ -64,13 +66,28 @@ export default function Index() {
     const message = readWebMessage(nativeEvent.data);
     if (message?.type === 'web-ready') {
       bridgeReady.current = true;
-      const script = pendingPath
-        ? sendToWeb(webUrl.origin, appReadyMessage, nativeAuth.current(), { type: 'open-dday', path: pendingPath })
-        : sendToWeb(webUrl.origin, appReadyMessage, nativeAuth.current());
+      appPage.current = message.documentId;
+      const detail = pendingPath ? [{ type: 'open-dday' as const, path: pendingPath }] : [];
+      const script = appPage.current
+        ? sendToAppPage(webUrl.origin, appPage.current, appReadyMessage, nativeAuth.current(), ...detail)
+        : sendToWeb(webUrl.origin, appReadyMessage, { type: 'auth-state', status: 'unavailable', providers: [] }, ...detail);
 
       webView.current?.injectJavaScript(script);
-    } else if (message?.type === 'sign-in' && bridgeReady.current) {
+      if (appPage.current && nativeAuth.current().status === 'restoring') void nativeAuth.restore();
+    } else if (message?.type === 'sign-in' && appPage.current) {
       void nativeAuth.signIn(message.provider);
+    } else if (message?.type === 'restore-session' && appPage.current) {
+      void nativeAuth.restore();
+    } else if (message?.type === 'sign-out' && appPage.current) {
+      void nativeAuth.signOut(message.sessionId);
+    } else if (message?.type === 'api-request' && appPage.current) {
+      const page = appPage.current;
+      void nativeAuth.api(message).then((response) => {
+        const current = nativeAuth.current();
+        if (response && appPage.current === page && current.status === 'signed-in' && current.sessionId === response.sessionId) {
+          webView.current?.injectJavaScript(sendToAppPage(webUrl.origin, page, response));
+        }
+      });
     } else if (message?.type === 'dday-opened' && bridgeReady.current && message.path === pendingPath) {
       router.setParams({ ddayId: undefined });
     } else if (message?.type === 'navigation-state' && bridgeReady.current) {
@@ -96,7 +113,13 @@ export default function Index() {
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={({ isTopFrame, url }) => {
             if (isTopFrame === false) return false;
-            if (getWebUrl(url, URL, __DEV__)?.origin === webUrl.origin) return true;
+            if (getWebUrl(url, URL, __DEV__)?.origin === webUrl.origin) {
+              // Android also fires onLoadStart for history.pushState within the same document.
+              appPage.current = undefined;
+              bridgeReady.current = false;
+              canGoBackInWeb.current = false;
+              return true;
+            }
             openExternal(url);
             return false;
           }}

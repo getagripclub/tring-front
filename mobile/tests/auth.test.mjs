@@ -31,20 +31,27 @@ const session = {
   user: { ...user, accessToken: 'untrusted-extra' },
 };
 
-function setup(overrides = {}) {
+async function setup(overrides = {}) {
   const calls = [];
   const stored = [];
   const states = [];
   const auth = createAuth({
     config: authConfig(env, 'ios'),
     authorize: async () => ({ token: 'provider-token', nonce: 'test-nonce', name: '새 계정', extra: true }),
+    newSessionId: async () => 'test-session',
+    resetProvider: async () => {},
+    clearRefresh: async () => {},
+    readRefresh: async () => null,
     request: async (url, init) => {
+      if (url.endsWith('/users/me')) return Response.json(user);
+      if (url.endsWith('/auth/logout')) return new Response(null, { status: 204 });
       calls.push({ url, init });
       return Response.json(session);
     },
     saveRefresh: async (value) => { stored.push(value); },
     ...overrides,
   });
+  await auth.restore();
   auth.subscribe((state) => states.push(state));
   return { auth, calls, stored, states };
 }
@@ -56,7 +63,7 @@ test('disables auth by default and requires an explicit HTTPS API with no creden
     { apiUrl: 'https://example.test/#url' }, { apiUrl: 'not a url' },
   ]) {
     const config = authConfig({ ...env, ...change }, 'ios');
-    const { auth, calls } = setup({ config });
+    const { auth, calls } = await setup({ config });
     await auth.signIn('google');
     assert.deepEqual(auth.current(), { type: 'auth-state', providers: [], status: 'unavailable' });
     assert.equal(calls.length, 0);
@@ -83,7 +90,7 @@ test('checks each platform and generates only registered callbacks and Apple ent
 
 for (const provider of providers) {
   test(`exchanges ${provider} credentials once and only publishes the sanitized user`, async () => {
-    const { auth, calls, stored, states } = setup();
+    const { auth, calls, stored, states } = await setup();
     assert.equal(auth.current().status, 'signed-out');
     await Promise.all([auth.signIn(provider), auth.signIn('naver')]);
     await auth.signIn(provider);
@@ -99,14 +106,14 @@ for (const provider of providers) {
       : { token: 'provider-token' });
     assert.deepEqual(stored, ['api-refresh']);
     assert.equal(states[0].status, 'signing-in');
-    assert.deepEqual(auth.current(), { type: 'auth-state', status: 'signed-in', providers, provider, user });
+    assert.deepEqual(auth.current(), { type: 'auth-state', status: 'signed-in', providers, provider, sessionId: 'test-session', user });
     assert.doesNotMatch(sendToWeb('https://example.test', ...states), /api-access|api-refresh|provider-token|untrusted-extra|test-nonce/);
   });
 }
 
 test('allows a manual retry after cancellation or provider error without sending an invalid token', async () => {
   let attempts = 0;
-  const { auth, states, calls } = setup({
+  const { auth, states, calls } = await setup({
     authorize: async () => {
       attempts += 1;
       if (attempts === 1) return null;
@@ -131,12 +138,12 @@ test('rejects invalid sessions and never enters signed-in before SecureStore suc
     Response.json({ ...session, expiresIn: 0 }), Response.json({ ...session, user: { ...user, id: null } }),
     Response.json({ ...session, user: { ...user, createdAt: 'invalid' } }),
   ]) {
-    const { auth, stored } = setup({ request: async () => response });
+    const { auth, stored } = await setup({ request: async () => response });
     await auth.signIn('kakao');
     assert.equal(auth.current().status, 'failed');
     assert.deepEqual(stored, []);
   }
-  const { auth, states } = setup({ saveRefresh: async () => { throw new Error('secret'); } });
+  const { auth, states } = await setup({ saveRefresh: async () => { throw new Error('secret'); } });
   await auth.signIn('kakao');
   assert.deepEqual(states.map((state) => state.status), ['signing-in', 'failed']);
   assert.doesNotMatch(JSON.stringify(states), /secret|api-access|api-refresh|새 계정/);

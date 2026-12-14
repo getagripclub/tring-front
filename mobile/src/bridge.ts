@@ -1,21 +1,27 @@
 import { isProvider, type Provider } from './auth-config.ts';
 import type { AuthState } from './auth.ts';
+import { isMessageId, readApiRequest, type ApiRequest, type ApiResponse } from './api.ts';
 
 const bridgeVersion = 1;
 
 type WebMessage =
-  | { type: 'web-ready' }
+  | { type: 'web-ready'; documentId?: string }
   | { type: 'sign-in'; provider: Provider }
+  | { type: 'restore-session' }
+  | { type: 'sign-out'; sessionId?: string }
+  | ApiRequest
   | { type: 'dday-opened'; path: string }
   | { type: 'navigation-state'; canGoBack: boolean };
 
 export const appReadyMessage = {
   type: 'app-ready',
   version: bridgeVersion,
-  capabilities: ['open-dday', 'auth'],
+  capabilities: ['open-dday', 'auth', 'api'],
 } as const;
 
-type AppMessage = typeof appReadyMessage | AuthState | { type: 'open-dday'; path: string } | { type: 'go-back' };
+type PublicMessage = typeof appReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' }
+  | { type: 'auth-state'; status: 'unavailable'; providers: [] };
+type AppMessage = PublicMessage | AuthState | ApiResponse;
 
 export function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
@@ -46,7 +52,19 @@ export function readWebMessage(data: string): WebMessage | undefined {
     if (!message || typeof message !== 'object' || !('type' in message)) return;
 
     if (message.type === 'web-ready' && 'version' in message && message.version === bridgeVersion) {
+      if ('mode' in message && message.mode === 'app' && 'documentId' in message && isMessageId(message.documentId)) {
+        return { type: message.type, documentId: message.documentId };
+      }
       return { type: message.type };
+    }
+
+    if (message.type === 'api-request') return readApiRequest(message);
+    if (message.type === 'restore-session' && Object.keys(message).length === 1) return { type: message.type };
+    if (message.type === 'sign-out') {
+      if (Object.keys(message).length === 1) return { type: message.type };
+      if (Object.keys(message).length === 2 && 'sessionId' in message && isMessageId(message.sessionId)) {
+        return { type: message.type, sessionId: message.sessionId };
+      }
     }
 
     if (message.type === 'sign-in' && 'provider' in message && isProvider(message.provider) &&
@@ -66,9 +84,19 @@ export function readWebMessage(data: string): WebMessage | undefined {
   }
 }
 
-export function sendToWeb(origin: string, ...messages: AppMessage[]): string {
+export function sendToWeb(origin: string, ...messages: PublicMessage[]): string {
+  return dispatch(origin, messages);
+}
+
+export function sendToAppPage(origin: string, documentId: string, ...messages: AppMessage[]): string {
+  return dispatch(origin, messages, documentId);
+}
+
+function dispatch(origin: string, messages: AppMessage[], documentId?: string): string {
+  const page = documentId === undefined ? '' :
+    ' && window.document.documentElement.dataset.tringDocument === ' + JSON.stringify(documentId);
   return `
-    if (window.top === window && window.location.origin === ${JSON.stringify(origin)}) {
+    if (window.top === window && window.location.origin === ${JSON.stringify(origin)}${page}) {
       for (const detail of ${JSON.stringify(messages)}) {
         window.dispatchEvent(new CustomEvent('tring:app-message', { detail }));
       }

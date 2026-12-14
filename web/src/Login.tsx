@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { AuthState, Provider } from './auth';
+import { allowsSignIn, type AuthState, type Provider } from './auth';
 import apple from './login-assets/apple.png';
 import google from './login-assets/google.png';
 import kakao from './login-assets/kakao.svg';
@@ -42,6 +42,14 @@ function messageFor(state: AuthState, delayed: boolean) {
       return '휴대폰에서 트링 앱을 열어 로그인해 주세요.';
     case 'unsupported':
       return '로그인을 지원하는 최신 버전의 트링 앱을 사용해 주세요.';
+    case 'restoring':
+      return '이 기기에 저장된 계정을 확인하고 있어요.';
+    case 'restore-failed':
+      return '계정을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+    case 'signing-out':
+      return '이 기기에서 로그아웃하고 있어요.';
+    case 'expired':
+      return '로그인이 만료됐어요. 다시 로그인해 주세요.';
     case 'signing-in':
       return '인증 창에서 로그인을 완료해 주세요.';
     case 'cancelled':
@@ -55,9 +63,17 @@ function messageFor(state: AuthState, delayed: boolean) {
   return '로그인할 계정을 선택해 주세요.';
 }
 
-export function Login({ state, onSignIn }: { state: AuthState; onSignIn: (provider: Provider) => void }) {
+type LoginProps = {
+  state: AuthState;
+  onSignIn: (provider: Provider) => void;
+  onRestore: () => void;
+  onSignOut: () => void;
+};
+
+export function Login({ state, onSignIn, onRestore, onSignOut }: LoginProps) {
   const [delayed, setDelayed] = useState(false);
-  const busy = state.status === 'signing-in';
+  const busy = state.status === 'signing-in' || state.status === 'restoring' || state.status === 'signing-out';
+  const showProviders = allowsSignIn(state.status) || state.status === 'signing-in';
 
   useEffect(() => {
     if (state.status !== 'connecting') return;
@@ -75,8 +91,14 @@ export function Login({ state, onSignIn }: { state: AuthState; onSignIn: (provid
           {busy ? <span className="login-spinner" aria-hidden="true" /> : null}
           {messageFor(state, delayed)}
         </p>
-        <div className="login-actions" role="group" aria-label="소셜 로그인" aria-busy={busy}>
-          {state.providers.map((provider) => (
+        <div className="login-actions" role="group" aria-label="계정 연결" aria-busy={busy}>
+          {state.status === 'restore-failed' ? (
+            <>
+              <button type="button" className="login-button" onClick={onRestore}>다시 시도</button>
+              <button type="button" className="login-button login-secondary" onClick={onSignOut}>이 기기에서 로그아웃</button>
+            </>
+          ) : null}
+          {showProviders && state.providers.map((provider) => (
             <button
               key={provider}
               type="button"

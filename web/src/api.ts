@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, mutationOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
+import { QueryClient, infiniteQueryOptions, mutationOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
 
 import { isCalendarMonth, type CalendarDate, type CalendarMonth } from './calendar-date.ts';
 import type { CalendarHoliday } from './calendar-holidays';
@@ -46,12 +46,25 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   return response.json();
 }
 
+export class TringQueryClient extends QueryClient {
+  readonly send: typeof request;
+
+  constructor(send: typeof request = request) {
+    super({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    this.send = send;
+  }
+}
+
+function transport(client: QueryClient) {
+  return client instanceof TringQueryClient ? client.send : request;
+}
+
 export function scheduleQuery({ year, month }: CalendarMonth) {
   return queryOptions({
     queryKey: ['schedules', year, month],
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal, client }) => {
       if (!isCalendarMonth({ year, month })) throw new Error('달력에서 지원하지 않는 월입니다.');
-      const schedule = await request<ScheduleResponse>(`/schedules?year=${year}&month=${month}`, { signal });
+      const schedule = await transport(client)<ScheduleResponse>(`/schedules?year=${year}&month=${month}`, { signal });
       if (schedule.year !== year || schedule.month !== month) throw new Error('요청한 월과 일정이 일치하지 않습니다.');
       return schedule;
     },
@@ -97,7 +110,7 @@ export function ddayListQuery(size = 20) {
   return infiniteQueryOptions({
     queryKey: ['ddays', 'list', size],
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => request<DdayPageResponse>(`/ddays?page=${pageParam}&size=${size}`, { signal }),
+    queryFn: ({ pageParam, signal, client }) => transport(client)<DdayPageResponse>(`/ddays?page=${pageParam}&size=${size}`, { signal }),
     getNextPageParam: (lastPage) => lastPage.hasNext ? lastPage.page + 1 : undefined,
   });
 }
@@ -105,7 +118,7 @@ export function ddayListQuery(size = 20) {
 export function ddayQuery(id: string) {
   return queryOptions({
     queryKey: ['ddays', 'detail', id],
-    queryFn: ({ signal }) => request<DdayResponse>(`/ddays/${encodeURIComponent(id)}`, { signal }),
+    queryFn: ({ signal, client }) => transport(client)<DdayResponse>(`/ddays/${encodeURIComponent(id)}`, { signal }),
   });
 }
 
@@ -114,7 +127,7 @@ export function saveDdayMutation(previous?: Dday) {
     mutationKey: ['ddays', 'save', previous?.id],
     retry: false,
     networkMode: 'always',
-    mutationFn: (input: { name: string; date: string }) => request<DdayResponse>(previous ? `/ddays/${previous.id}` : '/ddays', {
+    mutationFn: (input: { name: string; date: string }, { client }) => transport(client)<DdayResponse>(previous ? `/ddays/${previous.id}` : '/ddays', {
       method: previous ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -152,7 +165,7 @@ export function deleteDdayMutation(entry: Dday) {
     mutationKey: ['ddays', 'delete', entry.id],
     retry: false,
     networkMode: 'always',
-    mutationFn: () => request<void>(`/ddays/${entry.id}`, { method: 'DELETE' }),
+    mutationFn: (_input: void, { client }) => transport(client)<void>(`/ddays/${entry.id}`, { method: 'DELETE' }),
     onSuccess: async (_data, _input, _result, { client }) => {
       const detail = ddayQuery(entry.id).queryKey;
       const list = ['ddays', 'list'];
