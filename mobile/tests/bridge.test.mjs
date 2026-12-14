@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-import { appReadyMessage, getDetailId, getNativeLinkRedirect, readWebMessage, sendToWeb } from '../src/bridge.ts';
+import { appReadyMessage, getDetailId, getNativeLinkRedirect, readWebMessage, sendToAppPage, sendToWeb } from '../src/bridge.ts';
 
 const origin = 'http://localhost:5173';
 
@@ -71,6 +71,39 @@ test('accepts only provider selection without credentials or custom destinations
   ]) {
     assert.equal(readWebMessage(JSON.stringify({ type: 'sign-in', ...fields })), undefined);
   }
+});
+
+test('only app-ready documents can receive private messages, including after a reload at the same URL', () => {
+  assert.ok(appReadyMessage.capabilities.includes('api'));
+  const ready = { type: 'web-ready', version: 1, mode: 'app', documentId: 'page-1' };
+  assert.deepEqual(readWebMessage(JSON.stringify(ready)), { type: 'web-ready', documentId: 'page-1' });
+  for (const change of [{ mode: undefined }, { documentId: undefined }, { documentId: 'unsafe()' }]) {
+    assert.deepEqual(readWebMessage(JSON.stringify({ ...ready, ...change })), { type: 'web-ready' });
+  }
+  const received = [];
+  const page = {
+    location: { origin },
+    document: { documentElement: { dataset: {} } },
+    dispatchEvent: (event) => received.push(event.detail),
+  };
+  page.top = page;
+  const response = { type: 'api-response', id: '1', sessionId: 'login', status: 204 };
+  const dispatch = () => runInNewContext(sendToAppPage(origin, 'page-1', response), { window: page, CustomEvent });
+  dispatch();
+  page.document.documentElement.dataset.tringDocument = 'page-2';
+  dispatch();
+  assert.equal(received.length, 0);
+  page.document.documentElement.dataset.tringDocument = 'page-1';
+  dispatch();
+  assert.deepEqual(structuredClone(received), [response]);
+});
+
+test('accepts only the defined restore and sign-out messages', () => {
+  for (const item of [{ type: 'restore-session' }, { type: 'sign-out' }, { type: 'sign-out', sessionId: 'login' }]) {
+    assert.deepEqual(readWebMessage(JSON.stringify(item)), item);
+    assert.equal(readWebMessage(JSON.stringify({ ...item, token: 'injected' })), undefined);
+  }
+  assert.equal(readWebMessage(JSON.stringify({ type: 'sign-out', sessionId: null })), undefined);
 });
 
 test('redirects supported app links and routes to the detail parameter', () => {

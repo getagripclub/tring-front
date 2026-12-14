@@ -138,11 +138,13 @@
     animation: appear 200ms ease-out;
   }
 
-  .login-button {
-    transition: transform 220ms cubic-bezier(.22, 1.45, .42, 1);
+  .login-button,
+  .account-panel button {
+    transition: transform 200ms cubic-bezier(.22, 1.15, .42, 1);
   }
 
-  .login-button:enabled:active {
+  .login-button:enabled:active,
+  .account-panel button:active {
     transform: scale(0.975);
     transition-duration: 80ms;
   }
@@ -154,4 +156,46 @@
 
 @keyframes login-spin {
   to { transform: rotate(1turn); }
+}
+
+.login-secondary {
+  color: var(--color-primary);
+  background: #f2ecfc;
+}
+
+.account-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: 1.5rem;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.account-panel > div {
+  display: grid;
+  flex: 1 1 9rem;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.account-panel span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.account-panel button {
+  padding: 0.5rem 0.875rem;
+  min-height: 44px;
+  background: #f2ecfc;
+  color: #64429d;
+  border: none;
+  border-radius: 1rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }

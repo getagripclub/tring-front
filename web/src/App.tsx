@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 
-import { ApiError, ddayQuery, toDday } from './api';
-import { createAuthBridge, type AuthState } from './auth';
+import { ApiError, ddayQuery, toDday, TringQueryClient } from './api';
+import { createAuthBridge, type AuthState, type SignedIn } from './auth';
 import { getSeoulToday } from './calendar-date';
 import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
@@ -12,6 +12,8 @@ import { resolveExampleId } from './dday-examples';
 import { Login } from './Login';
 import { appMode, dataEnabled, mockMode } from './mode';
 import { MonthCalendar } from './MonthCalendar';
+import { createNativeApi } from './native-api';
+import { sessionEntry, syncSessionHistory } from './session-history';
 
 declare global {
   interface Window {
@@ -20,6 +22,7 @@ declare global {
 }
 
 const bridgeVersion = 1;
+let documentId: string | undefined;
 const calendarPath = '/';
 const ddayListPath = '/ddays';
 const exampleDetail = '/ddays/verification';
@@ -58,14 +61,14 @@ function showPage(path: string) {
 
   const current = window.location.pathname;
   if (getEditParent(path) === current) {
-    window.history.pushState({ tringParent: current }, '', path);
+    window.history.pushState({ ...sessionEntry(window.history), tringParent: current }, '', path);
   } else if (isFormOrDetail(current)) {
     window.history.replaceState(window.history.state, '', path);
   } else {
     const tringParent = current === ddayListPath ? ddayListPath : calendarPath;
     const tringReturn = { path, scrollY: window.scrollY };
     window.history.replaceState({ ...window.history.state, tringReturn }, '');
-    window.history.pushState({ tringParent }, '', path);
+    window.history.pushState({ ...sessionEntry(window.history), tringParent }, '', path);
   }
 }
 
@@ -76,7 +79,7 @@ function goBackOnePage() {
   if (getStackParent() === backPath) {
     window.history.back();
   } else {
-    window.history.replaceState(null, '', backPath);
+    window.history.replaceState(sessionEntry(window.history), '', backPath);
   }
 }
 
@@ -85,70 +88,22 @@ function shouldFollowLink(event: MouseEvent<HTMLAnchorElement>): boolean {
     !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
+type Access = { auth: AuthState; client?: TringQueryClient };
+
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
-  const [selectedDate, setSelectedDate] = useState(getSeoulToday);
-  const [savedId, setSavedId] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
-  const [auth, setAuth] = useState<AuthState>({ status: 'connecting', providers: [] });
+  const [{ auth, client }, setAccess] = useState<Access>(() => ({
+    auth: { status: 'connecting', providers: [] },
+    client: appMode ? undefined : new TringQueryClient(),
+  }));
   const login = useRef<ReturnType<typeof createAuthBridge> | undefined>(undefined);
-  const showLogin = appMode && auth.status !== 'signed-in';
-  const heading = useRef<HTMLHeadingElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
-  const previousPath = useRef(pathname);
-  const editParent = getEditParent(pathname);
-  const detailId = getDetailId(editParent ?? pathname);
-  const entryId = detailId ? (mockMode ? resolveExampleId(detailId) : detailId).toLowerCase() : '';
-  const canLoadDetail = dataEnabled && !showLogin && isDdayId(entryId);
-  const detail = useQuery({
-    ...ddayQuery(entryId), enabled: canLoadDetail, select: toDday,
-    refetchOnWindowFocus: !editParent,
-    refetchOnReconnect: !editParent,
-  });
-  const isMissingDetail = !isDdayId(entryId) || (!appMode && !dataEnabled) || (detail.error instanceof ApiError && detail.error.status === 404);
-  const isDdayList = pathname === ddayListPath;
-  const isDdayEntry = pathname === ddayEntryPath;
-  const isForm = isDdayEntry || Boolean(editParent);
-  const backPath = getBackPath(pathname);
-  const canGoBack = !showLogin && Boolean(backPath);
-  const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
-    editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
-    isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링';
-
-  useEffect(() => {
-    document.title = showLogin ? '로그인 | 트링' : canGoBack ? `${headingText} | 트링` : '트링(TRING)';
-  }, [canGoBack, headingText, showLogin]);
+  const canGoBack = Boolean(client && getBackPath(pathname));
 
   useLayoutEffect(() => {
-    const initial = window.history.scrollRestoration;
-    window.history.scrollRestoration = 'manual';
-    return () => { window.history.scrollRestoration = initial; };
-  }, []);
-
-  useLayoutEffect(() => {
-    const previous = previousPath.current;
-    if (showLogin || previous === pathname) return;
-    previousPath.current = pathname;
-
-    const destination = window.history.state?.tringReturn;
-    const link = destination && Array.from(document.links).find((item) => item.pathname === destination.path);
-    (link ?? heading.current)?.focus({ preventScroll: true });
-    window.scrollTo(0, destination?.scrollY ?? 0);
-
-    if (!(isFormOrDetail(pathname) || isFormOrDetail(previous)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const entering = isFormOrDetail(pathname) && getEditParent(previous) !== pathname;
-    const transition = heading.current?.closest('main')?.animate([
-      { opacity: 0.55, transform: `translateX(${entering ? 18 : -14}px)` },
-      { opacity: 1, transform: 'translateX(0)' },
-    ], { duration: entering ? 200 : 175, easing: 'cubic-bezier(.2,.75,.25,1)' });
-    return () => transition?.cancel();
-  }, [pathname, showLogin]);
-
-  useEffect(() => {
-    if (!savedId) return;
-    const timer = window.setTimeout(() => setSavedId(undefined), 3500);
-    return () => window.clearTimeout(timer);
-  }, [savedId]);
+    if (!client) document.title = '로그인 | 트링';
+  }, [client]);
 
   useEffect(() => {
     if (appConnected && window.top === window) {
@@ -158,12 +113,35 @@ export function App() {
 
   useEffect(() => {
     const bridge = window.top === window ? window.ReactNativeWebView : undefined;
-    const authBridge = appMode ? createAuthBridge(bridge, setAuth) : undefined;
-    login.current = authBridge;
     let canOpenDday = false;
     let pendingDetail: string | undefined;
+    let active: { account: SignedIn; api: ReturnType<typeof createNativeApi> } | undefined;
+
+    function updateAuth(auth: AuthState) {
+      if (active && (auth.status !== 'signed-in' || active.account.sessionId !== auth.sessionId ||
+          active.account.user.id !== auth.user.id)) {
+        active.api.close();
+        active = undefined;
+        pendingDetail = undefined;
+        syncSessionHistory(window.history, undefined, true);
+        window.scrollTo(0, 0);
+      }
+
+      if (auth.status === 'signed-in' && bridge) {
+        active ??= { account: auth, api: createNativeApi(bridge, auth.sessionId) };
+        syncSessionHistory(window.history, auth.sessionId);
+      } else if (auth.status === 'signing-out' || auth.status === 'signed-out' || auth.status === 'expired') {
+        syncSessionHistory(window.history);
+      }
+      setPathname(window.location.pathname);
+      setAccess({ auth, client: active?.api.client });
+    }
+
+    const authBridge = appMode ? createAuthBridge(bridge, updateAuth) : undefined;
+    login.current = authBridge;
 
     function updatePath() {
+      if (appMode) syncSessionHistory(window.history, active?.account.sessionId);
       if (pendingDetail && !getEditParent(window.location.pathname)) {
         showPage(pendingDetail);
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: pendingDetail }));
@@ -182,13 +160,16 @@ export function App() {
           'capabilities' in message && Array.isArray(message.capabilities) ? message.capabilities : [];
         canOpenDday = capabilities.includes('open-dday');
         setAppConnected(canOpenDday);
-        authBridge?.setSupported(capabilities.includes('auth'));
+        authBridge?.setCapabilities(capabilities);
       } else if (message.type === 'auth-state') {
         authBridge?.receive(message);
+      } else if (message.type === 'api-response') {
+        active?.api.receive(message);
       }
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
+        if (appMode) syncSessionHistory(window.history, active?.account.sessionId);
         deleteDialog.current?.close();
         // 수정 화면을 먼저 닫아 같은 상세가 방문 기록에 두 번 남지 않게 한다.
         if (getEditParent(window.location.pathname) && getStackParent()) {
@@ -201,7 +182,7 @@ export function App() {
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: message.path }));
       }
 
-      if (canOpenDday && message.type === 'go-back') {
+      if (canOpenDday && (!appMode || active) && message.type === 'go-back') {
         if (deleteDialog.current?.open) {
           if (deleteDialog.current.getAttribute('aria-busy') !== 'true') deleteDialog.current.close();
           return;
@@ -214,15 +195,121 @@ export function App() {
     window.addEventListener('popstate', updatePath);
     if (bridge) {
       window.addEventListener('tring:app-message', handleAppMessage);
-      bridge.postMessage(JSON.stringify({ type: 'web-ready', version: bridgeVersion }));
+      if (appMode) {
+        documentId ??= crypto.randomUUID();
+        document.documentElement.dataset.tringDocument = documentId;
+      }
+      bridge.postMessage(JSON.stringify({
+        type: 'web-ready', version: bridgeVersion, mode: appMode ? 'app' : undefined, documentId,
+      }));
     }
 
     return () => {
+      active?.api.close();
       login.current = undefined;
       window.removeEventListener('popstate', updatePath);
       window.removeEventListener('tring:app-message', handleAppMessage);
     };
   }, []);
+
+  function signOut() {
+    login.current?.signOut();
+  }
+
+  if (!client) {
+    return appMode ? (
+      <Login
+        state={auth}
+        onSignIn={(provider) => login.current?.signIn(provider)}
+        onRestore={() => login.current?.restore()}
+        onSignOut={signOut}
+      />
+    ) : null;
+  }
+
+  const account = auth.status === 'signed-in' ? auth : undefined;
+  return (
+    <QueryClientProvider client={client} key={account && `${account.sessionId}:${account.user.id}`}>
+      <CalendarApp
+        account={account}
+        onSignOut={signOut}
+        pathname={pathname}
+        setPathname={setPathname}
+        appConnected={appConnected}
+        deleteDialog={deleteDialog}
+      />
+    </QueryClientProvider>
+  );
+}
+
+type CalendarAppProps = {
+  account?: SignedIn;
+  onSignOut: () => void;
+  pathname: string;
+  setPathname: (path: string) => void;
+  appConnected: boolean;
+  deleteDialog: RefObject<HTMLDialogElement | null>;
+};
+
+function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, deleteDialog }: CalendarAppProps) {
+  const [selectedDate, setSelectedDate] = useState(getSeoulToday);
+  const [savedId, setSavedId] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousPath = useRef(pathname);
+  const editParent = getEditParent(pathname);
+  const detailId = getDetailId(editParent ?? pathname);
+  const entryId = detailId ? (mockMode ? resolveExampleId(detailId) : detailId).toLowerCase() : '';
+  const canLoadDetail = dataEnabled && isDdayId(entryId);
+  const detail = useQuery({
+    ...ddayQuery(entryId), enabled: canLoadDetail, select: toDday,
+    refetchOnWindowFocus: !editParent,
+    refetchOnReconnect: !editParent,
+  });
+  const isMissingDetail = !canLoadDetail || (detail.error instanceof ApiError && detail.error.status === 404);
+  const isDdayList = pathname === ddayListPath;
+  const isDdayEntry = pathname === ddayEntryPath;
+  const isForm = isDdayEntry || Boolean(editParent);
+  const backPath = getBackPath(pathname);
+  const canGoBack = Boolean(backPath);
+  const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
+    editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
+    isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링';
+
+  useLayoutEffect(() => {
+    const title = account && detailId ? '디데이' : headingText;
+    document.title = canGoBack ? `${title} | 트링` : '트링(TRING)';
+  }, [account, canGoBack, detailId, headingText]);
+
+  useLayoutEffect(() => {
+    const initial = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = initial; };
+  }, []);
+
+  useLayoutEffect(() => {
+    const previous = previousPath.current;
+    if (previous === pathname) return;
+    previousPath.current = pathname;
+
+    const destination = window.history.state?.tringReturn;
+    const link = destination && Array.from(document.links).find((item) => item.pathname === destination.path);
+    (link ?? heading.current)?.focus({ preventScroll: true });
+    window.scrollTo(0, destination?.scrollY ?? 0);
+
+    if (!(isFormOrDetail(pathname) || isFormOrDetail(previous)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const entering = isFormOrDetail(pathname) && getEditParent(previous) !== pathname;
+    const transition = heading.current?.closest('main')?.animate([
+      { opacity: 0.55, transform: `translateX(${entering ? 18 : -14}px)` },
+      { opacity: 1, transform: 'translateX(0)' },
+    ], { duration: entering ? 200 : 175, easing: 'cubic-bezier(.2,.75,.25,1)' });
+    return () => transition?.cancel();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!savedId) return;
+    const timer = window.setTimeout(() => setSavedId(undefined), 3500);
+    return () => window.clearTimeout(timer);
+  }, [savedId]);
 
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     if (!shouldFollowLink(event)) return;
@@ -253,8 +340,6 @@ export function App() {
     goBackOnePage();
     setPathname(window.location.pathname);
   }
-
-  if (showLogin) return <Login state={auth} onSignIn={(provider) => login.current?.signIn(provider)} />;
 
   const today = getSeoulToday();
   const backLinkText = editParent ? '취소' : backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
@@ -295,8 +380,6 @@ export function App() {
       ) : detailId ? (
         isMissingDetail ? (
           backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
-        ) : !dataEnabled ? (
-          <p className="dday-notice" role="status">현재 앱에서는 디데이 내용을 조회할 수 없어요.</p>
         ) : detail.isPending ? (
           <p className="dday-notice" role="status">디데이를 불러오는 중입니다.</p>
         ) : detail.isError ? (
@@ -333,6 +416,16 @@ export function App() {
           디데이를 저장했습니다.
           <a href={getDdayDetailPath(savedId)} onClick={navigate}>상세 보기</a>
         </div>
+      ) : null}
+      {account && !backPath ? (
+        <section className="account-panel" aria-label="내 계정">
+          <div>
+            <span>내 계정</span>
+            <strong>{account.user.nickname || account.user.email || '트링 사용자'}</strong>
+            {account.user.nickname && account.user.email ? <span>{account.user.email}</span> : null}
+          </div>
+          <button type="button" onClick={onSignOut}>로그아웃</button>
+        </section>
       ) : null}
       {mockMode ? (
         <footer className="bridge-verification">
