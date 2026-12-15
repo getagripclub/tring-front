@@ -477,6 +477,18 @@ svg {
   padding-block: 0;
 }
 
+.dday-list-header {
+  margin-block-end: 1.5rem;
+}
+
+.dday-list-header h1 {
+  margin: 0;
+}
+
+.dday-actions .action:only-child {
+  margin-inline-start: auto;
+}
+
 .dday-actions a,
 .dday-nav a {
   font-weight: 650;
