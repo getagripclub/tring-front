@@ -78,3 +78,5 @@ import { ChevronLeft, DdayIcon } from './components/icons';
 [공통 요청](../../../../web/src/api.ts)은 기본 개발 모드에서 `fetch`를, 앱 모드에서는 로그인한 세션의 브리지를 사용한다. [App](../../../../web/src/App.tsx)이 TanStack Query의 QueryClient를 제공한다. 목록은 `useInfiniteQuery`로 0페이지부터 20건씩 읽고, `hasNext`가 참일 때만 다음 페이지를 요청한다. 페이지에 걸쳐 중복된 UUID는 한 번만 표시한다. 상세는 목록과 독립적으로 UUID를 키로 조회한다. 기본 미리보기에서는 월간 일정, 목록, 상세 API를 호출하지 않는다.
 
 [화면 이동](../../../../web/src/App.tsx)은 상세에 진입하기 전 방문 기록에 링크 주소와 스크롤 위치를 저장한다. 복귀 시 이전 화면의 링크에 초점을 돌려주고 스크롤을 복원한다. 상세 이동은 API 응답과 애니메이션 완료를 기다리지 않고 브리지에 경로를 응답한다. 시스템의 동작 줄이기가 켜지면 좌우 전환과 버튼의 크기 변화를 생략한다.
+
+- 버전 번들을 쓰는 HTTPS 웹 호스트에서는 앱이 `version.json`의 SHA로 첫 WebView 문서를 고른다. 실행 중 변경을 발견해도 작성 중 새로고침하지 않는다. [Cloudflare Pages 배포 계약](../../../../README.md#ci와-cdn-웹-번들).
