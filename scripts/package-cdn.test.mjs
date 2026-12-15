@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { packageCdn } from './package-cdn.mjs';
+
+test('includes the previous release, points only at the new release and separates cache policies', async (t) => {
+  const base = await mkdtemp(join(tmpdir(), 'tring-cdn-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const dist = join(base, 'dist');
+  const alpha = 'a'.repeat(40);
+  const beta = 'b'.repeat(40);
+  await mkdir(join(dist, 'assets'), { recursive: true });
+  await writeFile(join(dist, 'assets', 'app.js'), 'export {};');
+  const build = async (sha) => writeFile(join(dist, 'index.html'), `<script src="/releases/${sha}/assets/app.js"></script>`);
+  await build(alpha);
+  await packageCdn(alpha, dist, join(base, 'old'));
+  await build(beta);
+  await packageCdn(beta, dist, join(base, 'new'), join(base, 'old'));
+  const next = join(base, 'new');
+  assert.deepEqual(JSON.parse(await readFile(join(next, 'version.json'), 'utf8')), { version: beta });
+  assert.match(await readFile(join(next, 'index.html'), 'utf8'), new RegExp(beta));
+  assert.match(await readFile(join(next, 'releases', alpha, 'index.html'), 'utf8'), new RegExp(alpha));
+  assert.equal(await readFile(join(next, 'releases', beta, 'assets/app.js'), 'utf8'), 'export {};');
+  const headers = await readFile(join(next, '_headers'), 'utf8');
+  assert.match(headers, /\/version\.json\n  Cache-Control: no-store/);
+  assert.match(headers, /\/releases\/\*\n  Cache-Control: public, max-age=31536000, immutable/);
+  await assert.rejects(packageCdn('https://elsewhere', dist, join(base, 'bad')), /full Git commit SHA/);
+  await assert.rejects(packageCdn(alpha, dist, join(base, 'bad')), /before packaging/);
+});
