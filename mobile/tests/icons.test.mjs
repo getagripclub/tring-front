@@ -34,4 +34,28 @@ test('Android 전경과 테마 아이콘은 투명도를 지원한다', () => {
   const { foregroundImage, monochromeImage } = expo.android.adaptiveIcon;
   checkPng(read(foregroundImage), 1024, 6);
   checkPng(read(monochromeImage), 432, 6);
+  assert.deepEqual(read(monochromeImage), read('android/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png'));
+});
+
+test('알림 원본은 96px RGBA이고 배경이 있는 문서용 미리보기와 분리한다', () => {
+  checkPng(read('assets/notification-icon.png'), 96, 6);
+  checkPng(read('assets/notification-preview.png'), 128, 6);
+});
+
+test('시작 이미지와 런처는 같은 대표색과 배율별 리소스를 사용한다', () => {
+  const background = expo.android.adaptiveIcon.backgroundColor;
+  const android = 'android/app/src/main/res/';
+  const colors = read(android + 'values/colors.xml').toString();
+  assert.equal(colors.match(/<color name="colorPrimary">([^<]+)<\/color>/)?.[1], background);
+  for (const xml of ['drawable/splash_background', 'mipmap-anydpi-v26/ic_launcher', 'mipmap-anydpi-v26/ic_launcher_round']) {
+    assert.match(read(android + xml + '.xml').toString(), /android:drawable="@color\/colorPrimary"/);
+  }
+  const storyboard = read('ios/app/SplashScreen.storyboard').toString();
+  const channels = storyboard.match(/key="backgroundColor" red="([\d.]+)" green="([\d.]+)" blue="([\d.]+)"/);
+  assert.ok(channels);
+  assert.deepEqual(channels.slice(1).map((v) => Math.round(Number(v) * 255)), [...Buffer.from(background.slice(1), 'hex')]);
+  checkPng(read('assets/splash-icon.png'), 1024, 6);
+  for (const scale of [1, 2, 3]) {
+    checkPng(read(`ios/app/Images.xcassets/SplashScreen.imageset/logo@${scale}x.png`), 112 * scale, 6);
+  }
 });

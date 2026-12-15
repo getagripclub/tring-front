@@ -6,16 +6,15 @@ import ImageIO
 let ios = "ios/app/Images.xcassets"
 let android = "android/app/src/main/res"
 let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: "assets/splash-icon.png") as CFURL, nil)!
-let mark = CGImageSourceCreateImageAtIndex(source, 0, nil)!
-precondition(mark.width == mark.height && mark.width >= 1024, "Use a square PNG of at least 1024 px.")
-
+// One alpha mask keeps the splash, launcher and notification silhouettes identical.
 let symbol = NSImage(contentsOfFile: "assets/notification-icon.svg")!
     .cgImage(forProposedRect: nil, context: nil, hints: nil)!
 
-enum Style { case appStore, playStore, round, adaptive, transparent }
+precondition(symbol.width == symbol.height && symbol.width >= 1024)
 
-func export(_ path: String, _ pixels: Int, _ style: Style, image: CGImage = mark) throws {
+enum Style { case appStore, playStore, round, adaptive, transparent, notificationPreview }
+
+func export(_ path: String, _ pixels: Int, _ style: Style, monochrome: Bool = false) throws {
     let bounds = CGRect(x: 0, y: 0, width: pixels, height: pixels)
     let alpha: CGImageAlphaInfo = style == .appStore ? .noneSkipLast : .premultipliedLast
     let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8,
@@ -26,7 +25,7 @@ func export(_ path: String, _ pixels: Int, _ style: Style, image: CGImage = mark
         context.clip()
     }
     if style != .transparent && style != .adaptive {
-        context.setFillColor(red: 118/255, green: 84/255, blue: 179/255, alpha: 1)
+        context.setFillColor(red: 0, green: 93/255, blue: 82/255, alpha: 1)
         context.fill(bounds)
     }
 
@@ -34,10 +33,17 @@ func export(_ path: String, _ pixels: Int, _ style: Style, image: CGImage = mark
     let scale: CGFloat = switch style {
     case .adaptive: 0.56
     case .transparent: 1
-    default: 0.84
+    case .notificationPreview: 0.75
+    default: 0.76
     }
     let inset = bounds.width * (1 - scale) / 2
-    context.draw(image, in: bounds.insetBy(dx: inset, dy: inset))
+    context.clip(to: bounds.insetBy(dx: inset, dy: inset), mask: symbol)
+    if monochrome {
+        context.setFillColor(gray: 1, alpha: 1)
+    } else {
+        context.setFillColor(red: 223/255, green: 244/255, blue: 220/255, alpha: 1)
+    }
+    context.fill(bounds)
 
     let png = NSMutableData()
     let destination = CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil)!
@@ -61,14 +67,16 @@ func export(_ path: String, _ pixels: Int, _ style: Style, image: CGImage = mark
     }
 }
 
+try export("assets/splash-icon.png", 1024, .transparent)
 try export("assets/icon.png", 1024, .appStore)
 try export("\(ios)/AppIcon.appiconset/App-Icon-1024x1024@1x.png", 1024, .appStore)
 try export("assets/google-play.png", 512, .playStore)
 try export("assets/adaptive-icon.png", 1024, .adaptive)
 try export("\(android)/drawable-xxxhdpi/ic_launcher_foreground.png", 432, .adaptive)
-try export("assets/notification-icon.png", 96, .transparent, image: symbol)
-try export("assets/monochrome-icon.png", 432, .adaptive, image: symbol)
-try export("\(android)/drawable-xxxhdpi/ic_launcher_monochrome.png", 432, .adaptive, image: symbol)
+try export("assets/notification-icon.png", 96, .transparent, monochrome: true)
+try export("assets/notification-preview.png", 128, .notificationPreview, monochrome: true)
+try export("assets/monochrome-icon.png", 432, .adaptive, monochrome: true)
+try export("\(android)/drawable-xxxhdpi/ic_launcher_monochrome.png", 432, .adaptive, monochrome: true)
 for scale in 1...3 {
     try export("\(ios)/SplashScreen.imageset/logo@\(scale)x.png", 112 * scale, .transparent)
 }
