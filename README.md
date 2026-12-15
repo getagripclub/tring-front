@@ -14,6 +14,10 @@ pnpm -r typecheck
 
 의존성을 추가할 때는 `pnpm --filter tring-web add <패키지>` 또는 `pnpm --filter tring-mobile add <패키지>`로 대상 앱을 지정합니다.
 
+## 앱 아이콘과 시작 화면
+
+[웹 아이콘 사용 규칙](.agents/skills/tring-architecture/references/overview.md#웹-아이콘과-이미지)과 [앱 아이콘 원본 및 스토어별 파일](mobile/assets/README.md)을 확인하세요. 원본을 교체하면 macOS에서 `pnpm --filter tring-mobile icons:export`를 실행하고 `node --test mobile/tests/icons.test.mjs`로 검사합니다. 홈 화면 아이콘과 시작 화면 변경은 앱을 다시 빌드해야 반영됩니다.
+
 ## 웹 개발
 
 ```sh

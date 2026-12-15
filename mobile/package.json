@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start --dev-client",
+    "icons:export": "swift scripts/export-icons.swift",
     "auth:configure": "node scripts/auth-config.mjs",
     "ios": "pnpm auth:configure && expo run:ios",
     "android": "pnpm auth:configure && expo run:android",

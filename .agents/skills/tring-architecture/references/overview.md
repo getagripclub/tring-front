@@ -47,6 +47,10 @@ import { ChevronLeft, DdayIcon } from './components/icons';
 </>
 ```
 
+## 앱 아이콘과 시작 화면
+
+앱 아이콘과 시작 화면은 [모바일 원본과 사용처](../../../../mobile/assets/README.md)를 기준으로 관리한다. [Expo 설정](../../../../mobile/app.json)과 저장소에서 관리하는 iOS·Android 리소스를 함께 갱신한다. 변경 사항은 네이티브 앱 빌드에 포함한다.
+
 ## 앱 로그인
 
 [모드와 제공자 설정](../../../../README.md#앱-로그인)을 갖춘 앱에서만 로그인한다. 앱 모드의 웹은 v1 `web-ready`에 `mode: 'app'`과 문서별 `documentId`를 보낸다. 앱은 `app-ready`의 `auth`·`api` 기능과 `auth-state`를 전달한다. 웹은 `sign-in` 메시지에 제공자 이름 하나만 담아 보낸다. [브리지](../../../../mobile/src/bridge.ts)는 등록된 웹 출처의 최상위 화면과 문서 ID가 모두 일치할 때만 계정 정보와 데이터를 전달한다.

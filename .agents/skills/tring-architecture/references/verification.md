@@ -7,6 +7,7 @@
 | 명령                                                                   | 확인 범위                                   |
 | ---------------------------------------------------------------------- | ------------------------------------------- |
 | `pnpm -r typecheck`                                                    | 웹과 앱의 TypeScript 검사                   |
+| `node --test mobile/tests/icons.test.mjs` | 스토어별 PNG 크기와 색상 형식, Expo와 iOS 아이콘 일치 여부, Android 전경과 단색 파일 검사 |
 | `node --test mobile/tests/web-url.test.mjs`                            | 모드별 허용 URL과 잘못된 주소 거부 검사     |
 | `node --test mobile/tests/bridge.test.mjs`                             | 브리지 메시지, 딥링크 경로, 출처·프레임 검사 |
 | `node --test mobile/tests/auth.test.mjs`                               | 네 제공자 설정, HTTPS 교환, 취소·중복·오류와 토큰 전달 범위 검사 |
