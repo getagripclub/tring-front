@@ -6,6 +6,7 @@ import { DdayRetry } from './DdayViews';
 import { groupSchedules, scheduleQuery } from './api';
 import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
 import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
+import { ChevronLeft, ChevronRight } from './components/icons';
 import { dataEnabled } from './mode';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
@@ -93,13 +94,13 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
           <h2 id="calendar-month">{selectedDate.year}년 {selectedDate.month}월</h2>
           <div className="calendar-controls">
             <button type="button" aria-label="이전 달" disabled={!previous} onClick={() => previous && onSelectDate({ ...previous, day: 1 })}>
-              <span aria-hidden="true">‹</span>
+              <ChevronLeft aria-hidden="true" />
             </button>
             <button type="button" className="calendar-today" disabled={!isCalendarMonth(today)} onClick={() => onSelectDate(getSeoulToday())}>
               <span>오늘</span>
             </button>
             <button type="button" aria-label="다음 달" disabled={!next} onClick={() => next && onSelectDate({ ...next, day: 1 })}>
-              <span aria-hidden="true">›</span>
+              <ChevronRight aria-hidden="true" />
             </button>
           </div>
         </div>

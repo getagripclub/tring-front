@@ -16,6 +16,7 @@
 }
 
 .login-art {
+  height: auto;
   display: block;
   margin-inline: auto;
   width: min(70%, 14rem, 30svh);

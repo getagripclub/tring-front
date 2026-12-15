@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 
 import { allowsSignIn, type AuthState, type Provider } from './auth';
-import apple from './login-assets/apple.png';
-import google from './login-assets/google.png';
-import kakao from './login-assets/kakao.svg';
-import naver from './login-assets/naver.png';
+import apple from './assets/brands/apple.png';
+import google from './assets/brands/google.png';
+import kakao from './assets/brands/kakao.svg';
+import naver from './assets/brands/naver.png';
+import loginArtwork from './assets/illustrations/login.svg';
 import './login.css';
 
 const buttons = {
@@ -13,26 +14,6 @@ const buttons = {
   kakao: { icon: kakao, label: '카카오 로그인' },
   naver: { icon: naver, label: '네이버 로그인' },
 };
-
-function LoginArtwork() {
-  return (
-    <svg className="login-art" aria-hidden="true" viewBox="0 0 240 156" fill="none">
-      <ellipse cx="120" cy="134" rx="65" ry="7" fill="#eee6fe" />
-      <ellipse cx="120" cy="77" rx="111" ry="39" transform="rotate(-20 120 77)" stroke="#cebbf1" strokeDasharray="3 5" />
-      <g transform="rotate(-7 120 80)">
-        <rect x="67" y="32" width="112" height="100" rx="20" fill="#b39add" />
-        <rect x="64" y="26" width="112" height="100" rx="20" fill="white" stroke="#7654b3" strokeWidth="3" />
-        <path d="M64 57V46a20 20 0 0 1 20-20h72a20 20 0 0 1 20 20v11Z" fill="#7654b3" />
-        <path d="M91 16v22m58-22v22" stroke="#412c68" strokeWidth="8" strokeLinecap="round" />
-        <path d="M120 110C108 102 96 93 96 82c0-13 16-19 24-8 8-11 24-5 24 8 0 11-12 20-24 28Z" fill="#ee8796" />
-      </g>
-      <path d="M40 27Q41 40 54 41 41 42 40 55 39 42 26 41 39 40 40 27Z" fill="#eba057" />
-      <path d="M198 93Q199 111 217 112 199 113 198 131 197 113 179 112 197 111 198 93Z" fill="#a586de" />
-      <circle cx="199" cy="34" r="6" fill="#a586de" />
-      <circle cx="47" cy="112" r="5" fill="#ee8796" />
-    </svg>
-  );
-}
 
 function messageFor(state: AuthState, delayed: boolean) {
   switch (state.status) {
@@ -84,7 +65,7 @@ export function Login({ state, onSignIn, onRestore, onSignOut }: LoginProps) {
   return (
     <main className="login-page">
       <div className="login-content">
-        <LoginArtwork />
+        <img className="login-art" src={loginArtwork} width="240" height="156" alt="" />
         <h1 aria-label="트링 로그인">tring</h1>
         <p className="login-tagline">기억하고 싶은 날을 한눈에</p>
         <p className="login-message" role="status" aria-atomic="true">

@@ -95,7 +95,6 @@ body {
 
 .calendar-controls button {
   min-width: 44px;
-  font-size: 1.75rem;
   line-height: 1;
 }
 
@@ -272,12 +271,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-.calendar-agenda-item svg,
+.calendar-agenda-item > svg,
 .calendar-agenda-item strong {
   color: #6841aa;
 }
 
 .calendar-agenda-item strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-inline-start: auto;
   font-size: 1.125rem;
 }
@@ -286,16 +288,8 @@ body {
   flex: 1 1 5rem;
 }
 
-.calendar-agenda-item strong::after {
-  content: '';
-  display: inline-block;
-  width: 0.35em;
-  height: 0.35em;
-  margin-inline-start: 0.75em;
-  vertical-align: 0.1em;
-  border-block-start: 2px solid var(--color-muted);
-  border-inline-end: 2px solid var(--color-muted);
-  transform: rotate(45deg);
+.calendar-agenda-item strong svg {
+  color: var(--color-muted);
 }
 
 .calendar-agenda-kind,
@@ -407,11 +401,6 @@ body:has(.dday-index, .dday-detail, .dday-entry) {
 .dday-updated {
   color: var(--color-primary);
   font-weight: 650;
-}
-
-.dday-add span {
-  font-size: 1.375rem;
-  line-height: 1;
 }
 
 .dday-index h1,

@@ -2,6 +2,7 @@ import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { useRef, type RefObject } from 'react';
 
 import { ApiError, deleteDdayMutation } from './api';
+import { Trash2 } from './components/icons';
 import type { Dday } from './dday';
 
 type DeleteDdayProps = {
@@ -41,9 +42,7 @@ export function DeleteDday({ entry, dialog, onDeleted }: DeleteDdayProps) {
           dialog.current?.showModal();
         }}
       >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M3 6h18m-12 0V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13m-9 4v7m4-7v7" />
-        </svg>
+        <Trash2 size={20} aria-hidden="true" />
         삭제
       </button>
       <dialog

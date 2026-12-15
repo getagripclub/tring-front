@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { MouseEventHandler } from 'react';
 
 import { collectDdays, ddayListQuery } from './api';
+import DdayOrbit from './assets/illustrations/dday-orbit.svg?react';
 import { formatCalendarDate, formatIsoCalendarDate, getSeoulToday, type CalendarDate } from './calendar-date';
 import { formatDdayLabel, getDdayDetailPath, type Dday } from './dday';
 import { dataEnabled } from './mode';
@@ -70,14 +71,7 @@ export function DdayDetail({ entry, today }: { entry: Dday; today: CalendarDate 
   return (
     <div className="dday-countdown">
       <div className="dday-orbit">
-        <svg aria-hidden="true" viewBox="0 0 260 260" fill="none">
-          <circle cx="130" cy="130" r="119" stroke="currentColor" opacity=".28" strokeDasharray="3 5" />
-          <circle cx="130" cy="130" r="104" stroke="currentColor" opacity=".14" />
-          <circle cx="224" cy="57" r="7" fill="currentColor" />
-          <circle cx="50" cy="218" r="5" fill="#e29a64" />
-          <path d="M42 31Q43 47 59 48Q43 49 42 65Q41 49 25 48Q41 47 42 31" fill="currentColor" />
-          <path d="M215 193Q216 206 229 207Q216 208 215 221Q214 208 201 207Q214 206 215 193" fill="#b599e8" />
-        </svg>
+        <DdayOrbit aria-hidden="true" />
         <strong>{formatDdayLabel(entry.date, today)}</strong>
       </div>
       <p>기준일 <DdayDate date={entry.date} /></p>

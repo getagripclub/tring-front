@@ -29,6 +29,24 @@
 
 `/ddays`와 `/ddays/:id`는 미리보기와 같은 날짜 계산을 사용한다. 목록에서 입력 화면을 열면 서울 기준 오늘을 기준일로 넣는다. 기본 개발과 로그인한 앱 모드에서 달력과 목록은 공통 UUID로 상세를 연다. 기존 `/ddays/verification`과 `/ddays/calendar-review` 링크는 기본 개발 모드에서만 예시로 연결된다. 기본 미리보기에서는 빈 목록과 상세를 찾을 수 없다는 안내를 표시한다. [목록과 상세](../../../../web/src/DdayViews.tsx) · [개발용 예시](../../../../web/src/dday-examples.ts)
 
+## 웹 아이콘과 이미지
+
+- [공통 아이콘](../../../../web/src/components/icons/index.ts)에서 사용하는 Lucide 아이콘만 이름으로 내보낸다. 트링 전용 아이콘은 [icons](../../../../web/src/assets/icons)에 `kebab-case.svg`로 두고 `?react`를 붙여 PascalCase 이름으로 내보낸다. 단색은 `currentColor`, 기본 크기는 24px, 선 두께는 2로 맞춘다. 작은 아이콘에는 16·20px, 큰 아이콘에는 32px을 사용한다.
+- 텍스트와 함께 표시하는 아이콘에 `aria-hidden="true"`를 지정한다. 아이콘만 있는 버튼은 버튼에 `aria-label`을 지정한다.
+- [일러스트](../../../../web/src/assets/illustrations)는 로그인 그림처럼 일반 URL로 가져와 `<img>`로 표시한다. 디데이 궤도처럼 CSS 색을 상속할 때는 `?react`로 가져온다. 장식 이미지의 `alt`는 비운다.
+- 일반 이미지는 `web/src/assets/images/`에 WebP를 우선 사용한다. 소셜 로그인 로고는 [공식 원본과 출처](../../../../web/src/assets/brands/SOURCES.md)를 함께 유지한다. 고정 주소가 필요한 [파비콘](../../../../web/public/favicon.svg)은 `web/public/`에 둔다.
+
+```tsx
+import { ChevronLeft, DdayIcon } from './components/icons';
+
+<>
+  <button type="button" aria-label="이전 달">
+    <ChevronLeft aria-hidden="true" />
+  </button>
+  <span><DdayIcon width={20} height={20} aria-hidden="true" />디데이</span>
+</>
+```
+
 ## 앱 로그인
 
 [모드와 제공자 설정](../../../../README.md#앱-로그인)을 갖춘 앱에서만 로그인한다. 앱 모드의 웹은 v1 `web-ready`에 `mode: 'app'`과 문서별 `documentId`를 보낸다. 앱은 `app-ready`의 `auth`·`api` 기능과 `auth-state`를 전달한다. 웹은 `sign-in` 메시지에 제공자 이름 하나만 담아 보낸다. [브리지](../../../../mobile/src/bridge.ts)는 등록된 웹 출처의 최상위 화면과 문서 ID가 모두 일치할 때만 계정 정보와 데이터를 전달한다.
