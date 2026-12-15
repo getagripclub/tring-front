@@ -1,0 +1,93 @@
+name: Tring frontend Pages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npx --yes pnpm@12.9.1 install --frozen-lockfile
+      - run: npx --yes pnpm@12.9.1 --filter tring-mobile typecheck
+      - run: node --test web/tests/*.test.mjs mobile/tests/*.test.mjs
+      - run: python3 -m unittest discover -s deploy/pages -p 'test_*.py'
+      - name: Build and verify static assets
+        env:
+          VITE_TRING_MODE: app
+        run: |
+          npx --yes pnpm@12.9.1 --filter tring-web build
+          python3 deploy/pages/prepare.py web/dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+        with:
+          name: tring-pages-${{ github.sha }}
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+    needs: verify
+    name: Publish static Pages site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: tring-pages-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tring-pages-${{ github.sha }}
+          path: site
+      - name: Install a pinned deployment CLI without secrets
+        run: npm install --prefix "$RUNNER_TEMP/tring-pages-cli" --no-audit --no-fund --save-exact wrangler@4.173.1
+      - name: Reject a stale main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::error::This build is no longer the head of main."
+            exit 1
+          fi
+      - name: Upload only to the existing Tring Pages project
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.TRING_PAGES_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.TRING_PAGES_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Set the Tring Pages deployment token}"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          jq -e --arg sha "$GITHUB_SHA" '.version == $sha' site/version.json >/dev/null
+          "$RUNNER_TEMP/tring-pages-cli/node_modules/.bin/wrangler" pages deploy "$PWD/site" \
+            --project-name=tring-web-preview --branch=main --commit-hash="$GITHUB_SHA"
+      - name: Verify the published version and assets
+        run: |
+          set -euo pipefail
+          origin=https://tring-web-preview.pages.dev
+          stamp=$(curl -fsS --retry 4 --retry-all-errors --retry-delay 3 --max-time 12 "$origin/version.json?_=$GITHUB_SHA")
+          printf '%s' "$stamp" | jq -e --arg sha "$GITHUB_SHA" '.version == $sha' >/dev/null
+          for path in / /ddays; do
+            page=$(curl -fsS --max-time 12 "$origin$path")
+            js_pattern='src="(/assets/[A-Za-z0-9._-]+[.]js)"'
+            [[ "$page" =~ $js_pattern ]]
+            curl -fsS --max-time 12 -o /dev/null "$origin${BASH_REMATCH[1]}"
+          done

@@ -64,9 +64,9 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 
 `node --test web/tests/api.test.mjs`는 각 테스트에서 별도 MSW 핸들러를 만들어 개발 중인 서버와 독립적으로 실행합니다.
 
-## OCI 프론트 자동 배포
+## Cloudflare Pages 프론트 배포
 
-`main` 병합 후 GitHub Actions가 검사를 통과한 정적 웹을 OCI에 배포합니다. 첫 배포 전 [OCI·Nginx 및 GitHub Actions 설정](deploy/oci/README.md)을 완료하세요.
+프론트는 Cloudflare Pages 무료 플랜 정적 호스팅을 사용합니다. `main` 자동 배포 전 [무료 한도와 배포 설정](deploy/pages/README.md)을 확인하세요. 백엔드·DB는 OCI에 유지합니다.
 
 ## 모바일 개발
 
