@@ -1,0 +1,111 @@
+name: Tring frontend OCI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npx --yes pnpm@12.9.1 install --frozen-lockfile
+      - run: npx --yes pnpm@12.9.1 --filter tring-mobile typecheck
+      - run: node --test web/tests/*.test.mjs mobile/tests/*.test.mjs
+      - run: python3 -m unittest discover -s deploy/oci -p 'test_*.py'
+      - name: Build the web bundle for this commit
+        env:
+          VITE_TRING_MODE: app
+        run: |
+          npx --yes pnpm@12.9.1 --filter tring-web exec tsc --noEmit
+          npx --yes pnpm@12.9.1 --filter tring-web exec vite build --base="/releases/${GITHUB_SHA}/"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C web/dist -cf tring-web.tar .
+      - name: Rehearse publishing the real bundle without SSH
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=deploy/oci python3 - <<'PYTHON'
+          import os, sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from receive import publish
+
+          with TemporaryDirectory() as tmp, open("tring-web.tar", "rb") as bundle:
+              sha = os.environ["GITHUB_SHA"]
+              root = Path(tmp)
+              publish(root, f"deploy {sha}", bundle)
+              assert (root / "current").resolve() == root / "releases" / sha
+          PYTHON
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: tring-web-${{ github.sha }}
+          path: tring-web.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    name: Deploy frontend to OCI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: tring-web-oci-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tring-web-${{ github.sha }}
+      - name: Reject a stale main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::error::This build is no longer the head of main; rerun the latest push instead."
+            exit 1
+          fi
+      - name: Publish release with the frontend-only SSH key
+        env:
+          OCI_HOST: ${{ vars.TRING_OCI_HOST }}
+          WEB_URL: ${{ vars.TRING_WEB_URL }}
+          DEPLOY_KEY: ${{ secrets.TRING_OCI_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TRING_OCI_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_KEY:?Set Actions secret TRING_OCI_DEPLOY_KEY}"
+          : "${KNOWN_HOSTS:?Set Actions secret TRING_OCI_KNOWN_HOSTS}"
+          : "${WEB_URL:?Set Actions variable TRING_WEB_URL}"
+          [[ "$OCI_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          [[ "$WEB_URL" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]+(:[0-9]+)?/?$ ]]
+          umask 077
+          files=$(mktemp -d)
+          trap 'rm -f -- "$files/key" "$files/known_hosts"; rmdir -- "$files"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$files/key"
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > "$files/known_hosts"
+          ssh -F /dev/null -p 22 -T -i "$files/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$files/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 \
+            "tring-web-deploy@$OCI_HOST" "deploy $GITHUB_SHA" < tring-web.tar
+
+          root=${WEB_URL%/}
+          stamp=$(curl --fail --silent --show-error --max-time 15 --retry 2 \
+            -H 'Cache-Control: no-cache' "$root/version.json")
+          printf '%s' "$stamp" | jq -e --arg sha "$GITHUB_SHA" '.version == $sha' > /dev/null
+          for path in / /ddays; do
+            page=$(curl --fail --silent --show-error --max-time 15 "$root$path")
+            [[ "$page" == *"/releases/$GITHUB_SHA/assets/"* ]]
+          done
+          asset_pattern='src="(/releases/[0-9a-f]{40}/assets/[A-Za-z0-9._-]+[.]js)"'
+          [[ "$page" =~ $asset_pattern ]]
+          curl --fail --silent --show-error --max-time 15 --output /dev/null "$root${BASH_REMATCH[1]}"

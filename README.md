@@ -64,6 +64,10 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 
 `node --test web/tests/api.test.mjs`는 각 테스트에서 별도 MSW 핸들러를 만들어 개발 중인 서버와 독립적으로 실행합니다.
 
+## OCI 프론트 자동 배포
+
+`main` 병합 후 GitHub Actions가 검사를 통과한 정적 웹을 OCI에 배포합니다. 첫 배포 전 [OCI·Nginx 및 GitHub Actions 설정](deploy/oci/README.md)을 완료하세요.
+
 ## 모바일 개발
 
 앱의 하단 탭은 **달력**과 **디데이** 두 개입니다. iOS 26 이상에서는 Liquid Glass, 그 이전 iOS에서는 기본 시스템 탭, Android에서는 Material 탭을 사용합니다. 디데이 추가는 각 화면 안에서 열고 로그인·상세·추가·수정 중에는 탭을 숨깁니다. Android에서 목록의 시스템 뒤로 가기는 달력 탭을 엽니다. 브라우저와 기존 앱에서는 달력의 **디데이 목록** 링크를 사용합니다.
