@@ -103,6 +103,16 @@ pnpm --filter tring-mobile android
 
 앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
 
+### iOS 디데이 위젯
+
+1. 위젯 확장을 포함한 iOS 앱과 새 웹을 엽니다. [로컬 개발 서버](#로컬에서-딥링크-확인)에서는 웹과 앱의 모드를 모두 비우고 개발 빌드에 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 설정합니다. 로그인할 때는 아래의 앱 모드 설정을 따릅니다.
+2. 디데이 상세에서 **위젯에 표시**를 누릅니다. 다른 디데이를 선택하면 이 기기의 모든 트링 위젯이 새 항목을 표시합니다. **위젯에서 해제**를 누르면 선택을 지웁니다.
+3. iPhone의 위젯 갤러리에서 **트링 디데이**를 추가합니다. 홈 화면에는 소형, 잠금 화면에는 직사각형 또는 원형을 추가할 수 있습니다. 세 위젯에는 같은 디데이 한 건이 표시됩니다. 위젯을 누르면 해당 디데이 상세가 열립니다.
+
+일수는 서울 날짜를 기준으로 계산합니다. 위젯은 앱에 저장된 제목과 기준일을 사용하며 서버를 직접 조회하지 않습니다. 이 기기에서 선택한 항목을 수정·삭제하거나 로그아웃하면 앱이 갱신을 요청합니다. 실제 반영 시점은 iOS가 결정합니다.
+
+실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. 개발용 번들 ID는 `com.example.tring`과 `com.example.tring.DdayWidget`이며 공유 그룹은 `group.com.example.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
+
 ### 앱 로그인
 
 기본 개발 서버는 MSW를 사용합니다. 모드가 없는 정적 빌드는 데이터 요청이 차단된 미리보기입니다. 실제 로그인 경로를 확인하려면 웹과 앱의 모드를 모두 `app`으로 설정합니다. 일반 브라우저에서는 앱으로 열라는 안내가 표시됩니다.
