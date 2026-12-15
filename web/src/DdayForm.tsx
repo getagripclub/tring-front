@@ -136,9 +136,9 @@ export function DdayForm({ existing, initialDate, onSaved }: DdayFormProps) {
         </p>
       ) : null}
       <div className="dday-form-actions">
-        <button type="submit" value="preview" className="dday-submit" disabled={pending}>미리보기</button>
+        <button type="submit" value="preview" className="action" disabled={pending}>미리보기</button>
         {dataEnabled ? (
-          <button type="submit" value="save" className="dday-submit" aria-live="polite" disabled={pending || missing}>
+          <button type="submit" value="save" className="action action-primary" aria-live="polite" disabled={pending || missing}>
             {pending ? '저장 중…' : save.isError && !missing ? '다시 시도' : '저장'}
           </button>
         ) : null}

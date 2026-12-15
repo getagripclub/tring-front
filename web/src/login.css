@@ -7,7 +7,7 @@
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  background: linear-gradient(#f4eefe, white 68%);
+  background: var(--color-canvas);
 }
 
 .login-content {
@@ -16,13 +16,14 @@
 }
 
 .login-art {
+  height: auto;
   display: block;
   margin-inline: auto;
-  width: min(70%, 14rem, 30svh);
+  width: min(46%, 7rem, 20svh);
 }
 
 .login-page h1 {
-  margin: 0.375rem 0 0.625rem;
+  margin: 0.75rem 0 0.5rem;
   font-size: 3.25rem;
   font-weight: 850;
   line-height: 1.1;
@@ -32,14 +33,14 @@
 
 .login-tagline {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: var(--type-section);
   font-weight: 650;
   letter-spacing: -0.035em;
 }
 
 .login-message {
   margin: clamp(1.5rem, 6svh, 3rem) 0 1rem;
-  font-size: 0.9375rem;
+  font-size: var(--type-support);
   color: var(--color-muted);
 }
 
@@ -55,8 +56,7 @@
   min-height: max(48px, 3.375rem);
   padding: 0 0.75rem;
   border: none;
-  border-radius: 12px;
-  background: var(--color-primary);
+  border-radius: var(--radius-control);
   color: white;
   font: inherit;
   font-weight: 600;
@@ -68,13 +68,8 @@
 
 .login-button img {
   flex: none;
-  width: 3rem;
-  margin-inline: -0.75rem -0.25rem;
-}
-
-.login-button:focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 3px;
+  width: 48px;
+  margin-inline: -12px -4px;
 }
 
 .login-google {
@@ -85,13 +80,13 @@
 }
 
 .login-google img {
-  width: 1.25rem;
-  margin-inline: 0 0.625rem;
+  width: 20px;
+  margin-inline: 0 10px;
 }
 
 .login-apple img {
-  width: 3.375rem;
-  margin-inline: -0.75rem -0.5rem;
+  width: 54px;
+  margin-inline: -12px -8px;
 }
 
 .login-apple {
@@ -104,14 +99,15 @@
 }
 
 .login-naver {
+  overflow: hidden;
   background: #03a94d;
   font-size: 1.125rem;
   font-weight: 700;
 }
 
 .login-naver img {
-  width: 3.5rem;
-  margin-inline: -1.125rem -0.625rem;
+  width: 56px;
+  margin-inline: -18px -10px;
 }
 
 .login-button:disabled {
@@ -138,17 +134,6 @@
     animation: appear 200ms ease-out;
   }
 
-  .login-button,
-  .account-panel button {
-    transition: transform 200ms cubic-bezier(.22, 1.15, .42, 1);
-  }
-
-  .login-button:enabled:active,
-  .account-panel button:active {
-    transform: scale(0.975);
-    transition-duration: 80ms;
-  }
-
   .login-spinner {
     animation: login-spin 800ms linear infinite;
   }
@@ -156,11 +141,6 @@
 
 @keyframes login-spin {
   to { transform: rotate(1turn); }
-}
-
-.login-secondary {
-  color: var(--color-primary);
-  background: #f2ecfc;
 }
 
 .account-panel {
@@ -171,7 +151,7 @@
   gap: 0.75rem;
   margin-block-start: 1.5rem;
   padding-block: 1rem;
-  border-block-start: 1px solid var(--color-border);
+  border-block-start: 1px solid var(--color-divider);
 }
 
 .account-panel > div {
@@ -183,19 +163,5 @@
 
 .account-panel span {
   color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-.account-panel button {
-  padding: 0.5rem 0.875rem;
-  min-height: 44px;
-  background: #f2ecfc;
-  color: #64429d;
-  border: none;
-  border-radius: 1rem;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  font-size: var(--type-support);
 }

@@ -2,6 +2,7 @@ import type { MouseEventHandler, ReactNode } from 'react';
 
 import { formatCalendarDate, type CalendarDate } from './calendar-date';
 import { getHolidayLabel, type CalendarHoliday } from './calendar-holidays';
+import { ChevronRight, DdayIcon } from './components/icons';
 import { formatDdayLabel, getDdayDetailPath, type Dday } from './dday';
 
 type CalendarAgendaProps = {
@@ -23,12 +24,12 @@ export function CalendarAgenda({ date, today, ddays, holidays, status, onNavigat
           {ddays.map((dday) => (
             <li key={dday.id}>
               <a className="calendar-agenda-item" data-saved={savedId === dday.id} href={getDdayDetailPath(dday.id)} onClick={onNavigate}>
-                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                  <rect x="3" y="5" width="18" height="16" rx="4" />
-                  <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
-                </svg>
+                <DdayIcon width={20} height={20} aria-hidden="true" />
                 <span>{dday.name}</span>
-                <strong>{formatDdayLabel(dday.date, today)}</strong>
+                <strong>
+                  {formatDdayLabel(dday.date, today)}
+                  <ChevronRight size={16} aria-hidden="true" />
+                </strong>
               </a>
             </li>
           ))}

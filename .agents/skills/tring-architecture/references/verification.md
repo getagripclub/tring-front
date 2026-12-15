@@ -7,6 +7,7 @@
 | 명령                                                                   | 확인 범위                                   |
 | ---------------------------------------------------------------------- | ------------------------------------------- |
 | `pnpm -r typecheck`                                                    | 웹과 앱의 TypeScript 검사                   |
+| `node --test mobile/tests/icons.test.mjs` | 스토어별 PNG 크기와 색상 형식, Expo와 iOS 아이콘 일치 여부, Android 전경·단색 파일, 알림 원본과 미리보기, 시작 이미지와 대표색 검사 |
 | `node --test mobile/tests/web-url.test.mjs`                            | 모드별 허용 URL과 잘못된 주소 거부 검사     |
 | `node --test mobile/tests/bridge.test.mjs`                             | 브리지 메시지, 딥링크 경로, 출처·프레임 검사 |
 | `node --test mobile/tests/auth.test.mjs`                               | 네 제공자 설정, HTTPS 교환, 취소·중복·오류와 토큰 전달 범위 검사 |
@@ -20,6 +21,12 @@
 | `pnpm --filter tring-web preview`                                      | 웹 빌드 산출물을 브라우저에서 확인          |
 | `pnpm --filter tring-mobile exec expo export --max-workers 2`            | 실제 SDK 의존성을 포함한 iOS·Android Hermes 배포 번들 생성 |
 | `pnpm --filter tring-mobile ios`, `pnpm --filter tring-mobile android` | 플랫폼별 개발 빌드를 설치하고 앱에서 확인   |
+
+## 두 겹 나이테와 화면 검증
+
+- Chromium과 WebKit에서 320px, 390px 너비 및 200% 글자 크기로 확인한다. 오늘과 선택일이 같을 때 숫자와 밑줄, 두 겹과 종류별 기호를 구별할 수 있어야 한다. 100자 제목과 긴 디데이 값이 가로로 넘치지 않아야 한다.
+- [모바일 아이콘](../../../../mobile/assets/README.md)을 다시 내보낸 뒤 스토어용 파일과 단색 알림을 확인한다. 작은 화면에서는 16px 파비콘과 알림 아이콘의 두 선 사이에 배경이 보이는지 확인한다.
+- [앱 루트](../../../../mobile/src/app/_layout.tsx)는 화면을 그대로 표시하고 상태 표시줄 글자를 어둡게 유지한다. 안전 영역은 [WebView 화면](../../../../mobile/src/app/index.tsx)에서 한 번만 적용한다. 두 플랫폼에서 웹 서버를 끈 채 실행해 연결 실패 안내, 서버 재시작 후 재시도, 선택한 날의 상세 진입을 확인한다.
 
 ## 앱 로그인 검증
 

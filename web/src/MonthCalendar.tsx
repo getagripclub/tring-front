@@ -6,6 +6,7 @@ import { DdayRetry } from './DdayViews';
 import { groupSchedules, scheduleQuery } from './api';
 import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
 import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
+import { ChevronLeft, ChevronRight, DdayIcon } from './components/icons';
 import { dataEnabled } from './mode';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
@@ -56,6 +57,7 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
 
   function renderDay(date: CalendarDate, weekday: string) {
     const counts = markers.get(date.day);
+    const selected = isSameDate(date, selectedDate);
     const accessibleName = [
       `${formatCalendarDate(date)} ${weekday}요일`,
       ...Array.from(counts ?? [], ([marker, count]) => `${markerLabels[marker]} ${count}개`),
@@ -66,11 +68,14 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
         type="button"
         className="calendar-day"
         aria-label={accessibleName}
-        aria-pressed={isSameDate(date, selectedDate)}
+        aria-pressed={selected}
         aria-current={isSameDate(date, today) ? 'date' : undefined}
         onClick={() => onSelectDate(date)}
       >
-        <span className="calendar-number">{date.day}</span>
+        <span className="calendar-number">
+          {selected ? <DdayIcon aria-hidden="true" /> : null}
+          {date.day}
+        </span>
         {counts ? (
           <span className="calendar-marks" aria-hidden="true">
             {Array.from(counts.keys(), (marker) => <span key={marker} className={`mark mark-${marker}`} />)}
@@ -93,13 +98,13 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
           <h2 id="calendar-month">{selectedDate.year}년 {selectedDate.month}월</h2>
           <div className="calendar-controls">
             <button type="button" aria-label="이전 달" disabled={!previous} onClick={() => previous && onSelectDate({ ...previous, day: 1 })}>
-              <span aria-hidden="true">‹</span>
+              <ChevronLeft aria-hidden="true" />
             </button>
             <button type="button" className="calendar-today" disabled={!isCalendarMonth(today)} onClick={() => onSelectDate(getSeoulToday())}>
               <span>오늘</span>
             </button>
             <button type="button" aria-label="다음 달" disabled={!next} onClick={() => next && onSelectDate({ ...next, day: 1 })}>
-              <span aria-hidden="true">›</span>
+              <ChevronRight aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Ref
 import { ApiError, ddayQuery, toDday, TringQueryClient } from './api';
 import { createAuthBridge, type AuthState, type SignedIn } from './auth';
 import { getSeoulToday } from './calendar-date';
+import { ChevronLeft, Pencil, Plus } from './components/icons';
 import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
 import { DeleteDday } from './DeleteDday';
@@ -350,21 +351,17 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
       {backPath ? (
         <nav className="dday-nav" aria-label="디데이">
           <a className="dday-back" href={backPath} onClick={goBack}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
-              <path d="m12 4-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <ChevronLeft size={20} aria-hidden="true" />
             {backLinkText}
           </a>
           {isDdayList ? (
-            <a className="dday-add" href={ddayEntryPath} onClick={navigate}>
-              <span aria-hidden="true">+</span>디데이 추가
+            <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
+              <Plus size={20} aria-hidden="true" />디데이 추가
             </a>
           ) : null}
           {dataEnabled && detailId && !editParent && detail.isSuccess ? (
-            <a className="dday-edit" href={`${pathname}/edit`} onClick={navigate}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-                <path d="M4 16 17 3l4 4L8 20l-5 1 1-5ZM14 6l4 4" />
-              </svg>
+            <a className="action" href={`${pathname}/edit`} onClick={navigate}>
+              <Pencil size={20} aria-hidden="true" />
               수정
             </a>
           ) : null}
@@ -404,8 +401,8 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
               <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
-              <a className="dday-add" href={ddayEntryPath} onClick={navigate}>
-                <span aria-hidden="true">+</span>디데이 추가
+              <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
+                <Plus size={20} aria-hidden="true" />디데이 추가
               </a>
             </nav>
           }
@@ -424,7 +421,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
             <strong>{account.user.nickname || account.user.email || '트링 사용자'}</strong>
             {account.user.nickname && account.user.email ? <span>{account.user.email}</span> : null}
           </div>
-          <button type="button" onClick={onSignOut}>로그아웃</button>
+          <button type="button" className="action" onClick={onSignOut}>로그아웃</button>
         </section>
       ) : null}
       {mockMode ? (

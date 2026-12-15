@@ -109,6 +109,7 @@ export default function Index() {
       {webUrl && !loadFailed ? (
         <WebView<object>
           ref={webView}
+          style={styles.screen}
           source={{ uri: webUrl.href }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={({ isTopFrame, url }) => {
@@ -141,10 +142,10 @@ export default function Index() {
           </Text>
           {webUrl ? (
             <>
-              <Text>인터넷 연결을 확인한 뒤 다시 시도해 주세요.</Text>
+              <Text style={styles.description}>인터넷 연결을 확인한 뒤 다시 시도해 주세요.</Text>
               <Pressable
                 accessibilityRole="button"
-                style={styles.button}
+                style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
                 onPress={() => setLoadFailed(false)}
               >
                 <Text style={styles.buttonLabel}>다시 시도</Text>
@@ -158,7 +159,7 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
+  screen: { flex: 1, backgroundColor: '#FFFAF1' },
   notice: {
     flex: 1,
     justifyContent: 'center',
@@ -166,13 +167,16 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
-  title: { fontSize: 20, fontWeight: '600', textAlign: 'center' },
+  title: { color: '#123B34', fontSize: 24, lineHeight: 32, fontWeight: '700', textAlign: 'center' },
+  description: { color: '#516961', fontSize: 16, lineHeight: 24, textAlign: 'center' },
   button: {
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 20,
-    borderRadius: 8,
-    backgroundColor: '#7654B3',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#005D52',
   },
-  buttonLabel: { color: '#fff', fontWeight: '600' },
+  buttonPressed: { backgroundColor: '#00463E' },
+  buttonLabel: { color: '#fff', fontSize: 16, lineHeight: 24, fontWeight: '600' },
 });
