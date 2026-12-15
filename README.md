@@ -66,6 +66,10 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 
 ## 모바일 개발
 
+앱의 하단 탭은 **달력**과 **디데이** 두 개입니다. iOS 26 이상에서는 Liquid Glass, 그 이전 iOS에서는 기본 시스템 탭, Android에서는 Material 탭을 사용합니다. 디데이 추가는 각 화면 안에서 열고 로그인·상세·추가·수정 중에는 탭을 숨깁니다. Android에서 목록의 시스템 뒤로 가기는 달력 탭을 엽니다. 브라우저와 기존 앱에서는 달력의 **디데이 목록** 링크를 사용합니다.
+
+탭을 적용하려면 새 모바일 빌드와 웹을 함께 사용하세요. Android 탭 아이콘은 앱에 포함된 벡터 리소스입니다. 웹 서버는 `/ddays`로 직접 요청해도 `index.html`을 반환해야 합니다.
+
 iOS는 Xcode와 CocoaPods, Android는 JDK 21과 Android SDK가 필요합니다. 사용할 플랫폼의 명령으로 개발 빌드를 설치합니다.
 
 ```sh

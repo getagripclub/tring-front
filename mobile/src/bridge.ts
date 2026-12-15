@@ -11,15 +11,15 @@ type WebMessage =
   | { type: 'sign-out'; sessionId?: string }
   | ApiRequest
   | { type: 'dday-opened'; path: string }
-  | { type: 'navigation-state'; canGoBack: boolean };
+  | { type: 'navigation-state'; canGoBack: boolean; tabBarVisible?: boolean };
 
 export const appReadyMessage = {
   type: 'app-ready',
   version: bridgeVersion,
-  capabilities: ['open-dday', 'auth', 'api'],
+  capabilities: ['open-dday', 'auth', 'api', 'native-tabs'],
 } as const;
 
-type PublicMessage = typeof appReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' }
+type PublicMessage = typeof appReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' } | { type: 'tab-focused' }
   | { type: 'auth-state'; status: 'unavailable'; providers: [] };
 type AppMessage = PublicMessage | AuthState | ApiResponse;
 
@@ -77,7 +77,9 @@ export function readWebMessage(data: string): WebMessage | undefined {
     }
 
     if (message.type === 'navigation-state' && 'canGoBack' in message && typeof message.canGoBack === 'boolean') {
-      return { type: message.type, canGoBack: message.canGoBack };
+      const navigation = { type: message.type, canGoBack: message.canGoBack } as const;
+      if (!('tabBarVisible' in message)) return navigation;
+      if (typeof message.tabBarVisible === 'boolean') return { ...navigation, tabBarVisible: message.tabBarVisible };
     }
   } catch {
     return;

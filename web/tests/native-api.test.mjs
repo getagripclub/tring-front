@@ -212,3 +212,21 @@ test('첫 구독을 즉시 해제하고 같은 조회를 다시 구독하면 앱
   assert.equal(observer.getCurrentResult().isSuccess, true);
   unsubscribe();
 });
+
+test('디데이 탭은 로그아웃과 계정 변경 시 이전 상세와 스크롤 정보를 비우고 목록으로 돌아간다', () => {
+  const history = {
+    path: detailPath,
+    state: { tringSession: 'A', tringReturn: { path: detailPath, scrollY: 88 } },
+    replaceState(state, _unused, path) {
+      this.state = state;
+      this.path = path;
+    },
+  };
+  syncSessionHistory(history, 'B', false, '/ddays');
+  assert.equal(history.path, '/ddays');
+  assert.deepEqual(history.state, { tringSession: 'B' });
+  history.path = '/dday/new';
+  syncSessionHistory(history, undefined, true, '/ddays');
+  assert.equal(history.path, '/ddays');
+  assert.equal(history.state, null);
+});

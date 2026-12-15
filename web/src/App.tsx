@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 
 import { ApiError, ddayQuery, toDday, TringQueryClient } from './api';
 import { createAuthBridge, type AuthState, type SignedIn } from './auth';
@@ -93,6 +93,7 @@ type Access = { auth: AuthState; client?: TringQueryClient };
 
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [nativeTabs, setNativeTabs] = useState(false);
   const [appConnected, setAppConnected] = useState(false);
   const [{ auth, client }, setAccess] = useState<Access>(() => ({
     auth: { status: 'connecting', providers: [] },
@@ -100,7 +101,8 @@ export function App() {
   }));
   const login = useRef<ReturnType<typeof createAuthBridge> | undefined>(undefined);
   const deleteDialog = useRef<HTMLDialogElement>(null);
-  const canGoBack = Boolean(client && getBackPath(pathname));
+  const tabBarVisible = Boolean(nativeTabs && client && (pathname === calendarPath || pathname === ddayListPath));
+  const canGoBack = Boolean(client && !tabBarVisible && getBackPath(pathname));
 
   useLayoutEffect(() => {
     if (!client) document.title = '로그인 | 트링';
@@ -108,15 +110,26 @@ export function App() {
 
   useEffect(() => {
     if (appConnected && window.top === window) {
-      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'navigation-state', canGoBack }));
+      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'navigation-state', canGoBack, tabBarVisible }));
     }
-  }, [appConnected, canGoBack]);
+  }, [appConnected, canGoBack, tabBarVisible]);
+
+  const refreshTab = useEffectEvent(() => {
+    if (tabBarVisible && dataEnabled) {
+      void client?.refetchQueries({ type: 'active' }, { cancelRefetch: false });
+    }
+  });
 
   useEffect(() => {
     const bridge = window.top === window ? window.ReactNativeWebView : undefined;
     let canOpenDday = false;
+    let tabRoot = calendarPath;
     let pendingDetail: string | undefined;
     let active: { account: SignedIn; api: ReturnType<typeof createNativeApi> } | undefined;
+
+    function syncHistory(reset = false) {
+      if (appMode) syncSessionHistory(window.history, active?.account.sessionId, reset, tabRoot);
+    }
 
     function updateAuth(auth: AuthState) {
       if (active && (auth.status !== 'signed-in' || active.account.sessionId !== auth.sessionId ||
@@ -124,15 +137,15 @@ export function App() {
         active.api.close();
         active = undefined;
         pendingDetail = undefined;
-        syncSessionHistory(window.history, undefined, true);
+        syncHistory(true);
         window.scrollTo(0, 0);
       }
 
       if (auth.status === 'signed-in' && bridge) {
         active ??= { account: auth, api: createNativeApi(bridge, auth.sessionId) };
-        syncSessionHistory(window.history, auth.sessionId);
+        syncHistory();
       } else if (auth.status === 'signing-out' || auth.status === 'signed-out' || auth.status === 'expired') {
-        syncSessionHistory(window.history);
+        syncHistory();
       }
       setPathname(window.location.pathname);
       setAccess({ auth, client: active?.api.client });
@@ -142,7 +155,7 @@ export function App() {
     login.current = authBridge;
 
     function updatePath() {
-      if (appMode) syncSessionHistory(window.history, active?.account.sessionId);
+      syncHistory();
       if (pendingDetail && !getEditParent(window.location.pathname)) {
         showPage(pendingDetail);
         bridge?.postMessage(JSON.stringify({ type: 'dday-opened', path: pendingDetail }));
@@ -160,8 +173,13 @@ export function App() {
         const capabilities = 'version' in message && message.version === bridgeVersion &&
           'capabilities' in message && Array.isArray(message.capabilities) ? message.capabilities : [];
         canOpenDday = capabilities.includes('open-dday');
+        const hasTabs = canOpenDday && capabilities.includes('native-tabs');
+        if (hasTabs && window.location.pathname === ddayListPath) tabRoot = ddayListPath;
+        setNativeTabs(hasTabs);
         setAppConnected(canOpenDday);
         authBridge?.setCapabilities(capabilities);
+      } else if (message.type === 'tab-focused') {
+        refreshTab();
       } else if (message.type === 'auth-state') {
         authBridge?.receive(message);
       } else if (message.type === 'api-response') {
@@ -170,7 +188,7 @@ export function App() {
 
       if (canOpenDday && message.type === 'open-dday' && 'path' in message &&
           typeof message.path === 'string' && getDetailId(message.path)) {
-        if (appMode) syncSessionHistory(window.history, active?.account.sessionId);
+        syncHistory();
         deleteDialog.current?.close();
         // 수정 화면을 먼저 닫아 같은 상세가 방문 기록에 두 번 남지 않게 한다.
         if (getEditParent(window.location.pathname) && getStackParent()) {
@@ -184,6 +202,7 @@ export function App() {
       }
 
       if (canOpenDday && (!appMode || active) && message.type === 'go-back') {
+        if (window.location.pathname === tabRoot) return;
         if (deleteDialog.current?.open) {
           if (deleteDialog.current.getAttribute('aria-busy') !== 'true') deleteDialog.current.close();
           return;
@@ -237,6 +256,7 @@ export function App() {
         pathname={pathname}
         setPathname={setPathname}
         appConnected={appConnected}
+        nativeTabs={nativeTabs}
         deleteDialog={deleteDialog}
       />
     </QueryClientProvider>
@@ -249,10 +269,11 @@ type CalendarAppProps = {
   pathname: string;
   setPathname: (path: string) => void;
   appConnected: boolean;
+  nativeTabs: boolean;
   deleteDialog: RefObject<HTMLDialogElement | null>;
 };
 
-function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, deleteDialog }: CalendarAppProps) {
+function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, nativeTabs, deleteDialog }: CalendarAppProps) {
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
   const [savedId, setSavedId] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -270,7 +291,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
   const isDdayList = pathname === ddayListPath;
   const isDdayEntry = pathname === ddayEntryPath;
   const isForm = isDdayEntry || Boolean(editParent);
-  const backPath = getBackPath(pathname);
+  const backPath = nativeTabs && isDdayList ? undefined : getBackPath(pathname);
   const canGoBack = Boolean(backPath);
   const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
     editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
@@ -278,8 +299,8 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
 
   useLayoutEffect(() => {
     const title = account && detailId ? '디데이' : headingText;
-    document.title = canGoBack ? `${title} | 트링` : '트링(TRING)';
-  }, [account, canGoBack, detailId, headingText]);
+    document.title = canGoBack || isDdayList ? `${title} | 트링` : '트링(TRING)';
+  }, [account, canGoBack, detailId, headingText, isDdayList]);
 
   useLayoutEffect(() => {
     const initial = window.history.scrollRestoration;
@@ -346,6 +367,17 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
   const backLinkText = editParent ? '취소' : backPath === ddayListPath ? '디데이 목록으로 돌아가기' :
     detailId ? '홈으로 돌아가기' : '달력으로 돌아가기';
 
+  const addDday = (
+    <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
+      <Plus size={20} aria-hidden="true" />디데이 추가
+    </a>
+  );
+  const title = (
+    <h1 id={isForm ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1} aria-live={detailId ? 'polite' : undefined}>
+      {headingText}
+    </h1>
+  );
+
   return (
     <main className={`page${isDdayList ? ' dday-index' : isForm ? ' dday-entry' : detailId ? ' dday-detail' : ' calendar-page'}`}>
       {backPath ? (
@@ -354,11 +386,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
             <ChevronLeft size={20} aria-hidden="true" />
             {backLinkText}
           </a>
-          {isDdayList ? (
-            <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
-              <Plus size={20} aria-hidden="true" />디데이 추가
-            </a>
-          ) : null}
+          {isDdayList ? addDday : null}
           {dataEnabled && detailId && !editParent && detail.isSuccess ? (
             <a className="action" href={`${pathname}/edit`} onClick={navigate}>
               <Pencil size={20} aria-hidden="true" />
@@ -367,16 +395,16 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           ) : null}
         </nav>
       ) : null}
-      <h1 id={isForm ? 'day-entry-heading' : undefined} ref={heading} tabIndex={-1} aria-live={detailId ? 'polite' : undefined}>
-        {headingText}
-      </h1>
+      {nativeTabs && isDdayList ? (
+        <header className="dday-actions dday-list-header">{title}{addDday}</header>
+      ) : title}
       {isDdayEntry ? (
         <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} onSaved={handleSaved} />
       ) : isDdayList ? (
         <DdayList onNavigate={navigate} savedId={savedId} />
       ) : detailId ? (
         isMissingDetail ? (
-          backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
+          !nativeTabs && backPath !== ddayListPath ? <a href={ddayListPath} onClick={navigate}>디데이 목록으로 가기</a> : null
         ) : detail.isPending ? (
           <p className="dday-notice" role="status">디데이를 불러오는 중입니다.</p>
         ) : detail.isError ? (
@@ -400,10 +428,8 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           onNavigate={navigate}
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
-              <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
-              <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
-                <Plus size={20} aria-hidden="true" />디데이 추가
-              </a>
+              {!nativeTabs ? <a href={ddayListPath} onClick={navigate}>디데이 목록</a> : null}
+              {addDday}
             </nav>
           }
         />
@@ -414,7 +440,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           <a href={getDdayDetailPath(savedId)} onClick={navigate}>상세 보기</a>
         </div>
       ) : null}
-      {account && !backPath ? (
+      {account && pathname === calendarPath ? (
         <section className="account-panel" aria-label="내 계정">
           <div>
             <span>내 계정</span>
@@ -426,7 +452,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
       ) : null}
       {mockMode ? (
         <footer className="bridge-verification">
-          {!canGoBack ? <a href={exampleDetail} onClick={navigate}>검증용 디데이 열기</a> : null}
+          {pathname === calendarPath ? <a href={exampleDetail} onClick={navigate}>검증용 디데이 열기</a> : null}
           {appConnected ? <p role="status">앱 연결됨</p> : null}
         </footer>
       ) : null}

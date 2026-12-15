@@ -171,3 +171,18 @@ test('blocks other origins and child frames even when the child origin matches',
     assert.deepEqual(dispatchBridgeMessages(actualOrigin, topFrame, appReadyMessage, { type: 'go-back' }), []);
   }
 });
+
+test('native tabs accept explicit visibility and send focus only to the configured origin', () => {
+  assert.ok(appReadyMessage.capabilities.includes('native-tabs'));
+  const navigation = { type: 'navigation-state', canGoBack: false };
+  for (const tabBarVisible of [true, false]) {
+    const message = { ...navigation, tabBarVisible };
+    assert.deepEqual(readWebMessage(JSON.stringify(message)), message);
+  }
+  for (const tabBarVisible of ['false', 1, null]) {
+    assert.equal(readWebMessage(JSON.stringify({ ...navigation, tabBarVisible })), undefined);
+  }
+  const focused = { type: 'tab-focused' };
+  assert.deepEqual(dispatchBridgeMessages(origin, true, focused), [{ type: 'tring:app-message', detail: focused }]);
+  assert.deepEqual(dispatchBridgeMessages('https://outside.test', true, focused), []);
+});
