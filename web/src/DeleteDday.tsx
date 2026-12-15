@@ -33,7 +33,7 @@ export function DeleteDday({ entry, dialog, onDeleted }: DeleteDdayProps) {
     <>
       <button
         type="button"
-        className="dday-delete"
+        className="action dday-delete"
         ref={trigger}
         aria-haspopup="dialog"
         disabled={saving || deleting}
@@ -64,8 +64,8 @@ export function DeleteDday({ entry, dialog, onDeleted }: DeleteDdayProps) {
           </p>
         ) : null}
         <div className="delete-actions">
-          <button type="button" disabled={deleting} onClick={() => dialog.current?.close()}>취소</button>
-          <button type="button" disabled={deleting || missing} onClick={confirm}>
+          <button type="button" className="action" disabled={deleting} onClick={() => dialog.current?.close()}>취소</button>
+          <button type="button" className="action action-danger" disabled={deleting || missing} onClick={confirm}>
             {deleting ? '삭제 중…' : remove.isError && !missing ? '다시 시도' : '삭제하기'}
           </button>
         </div>

@@ -65,7 +65,7 @@ export function Login({ state, onSignIn, onRestore, onSignOut }: LoginProps) {
   return (
     <main className="login-page">
       <div className="login-content">
-        <img className="login-art" src={loginArtwork} width="240" height="156" alt="" />
+        <img className="login-art" src={loginArtwork} width="112" height="112" alt="" />
         <h1 aria-label="트링 로그인">tring</h1>
         <p className="login-tagline">기억하고 싶은 날을 한눈에</p>
         <p className="login-message" role="status" aria-atomic="true">
@@ -75,8 +75,8 @@ export function Login({ state, onSignIn, onRestore, onSignOut }: LoginProps) {
         <div className="login-actions" role="group" aria-label="계정 연결" aria-busy={busy}>
           {state.status === 'restore-failed' ? (
             <>
-              <button type="button" className="login-button" onClick={onRestore}>다시 시도</button>
-              <button type="button" className="login-button login-secondary" onClick={onSignOut}>이 기기에서 로그아웃</button>
+              <button type="button" className="action action-primary" onClick={onRestore}>다시 시도</button>
+              <button type="button" className="action" onClick={onSignOut}>이 기기에서 로그아웃</button>
             </>
           ) : null}
           {showProviders && state.providers.map((provider) => (
@@ -93,7 +93,7 @@ export function Login({ state, onSignIn, onRestore, onSignOut }: LoginProps) {
             </button>
           ))}
           {state.status === 'connecting' && delayed ? (
-            <button type="button" className="login-button" onClick={() => window.location.reload()}>다시 시도</button>
+            <button type="button" className="action action-primary" onClick={() => window.location.reload()}>다시 시도</button>
           ) : null}
         </div>
       </div>

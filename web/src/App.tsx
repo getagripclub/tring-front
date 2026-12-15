@@ -355,12 +355,12 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
             {backLinkText}
           </a>
           {isDdayList ? (
-            <a className="dday-add" href={ddayEntryPath} onClick={navigate}>
+            <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
               <Plus size={20} aria-hidden="true" />디데이 추가
             </a>
           ) : null}
           {dataEnabled && detailId && !editParent && detail.isSuccess ? (
-            <a className="dday-edit" href={`${pathname}/edit`} onClick={navigate}>
+            <a className="action" href={`${pathname}/edit`} onClick={navigate}>
               <Pencil size={20} aria-hidden="true" />
               수정
             </a>
@@ -401,7 +401,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           ddayAction={
             <nav className="dday-actions" aria-label="디데이">
               <a href={ddayListPath} onClick={navigate}>디데이 목록</a>
-              <a className="dday-add" href={ddayEntryPath} onClick={navigate}>
+              <a className="action action-primary" href={ddayEntryPath} onClick={navigate}>
                 <Plus size={20} aria-hidden="true" />디데이 추가
               </a>
             </nav>
@@ -421,7 +421,7 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
             <strong>{account.user.nickname || account.user.email || '트링 사용자'}</strong>
             {account.user.nickname && account.user.email ? <span>{account.user.email}</span> : null}
           </div>
-          <button type="button" onClick={onSignOut}>로그아웃</button>
+          <button type="button" className="action" onClick={onSignOut}>로그아웃</button>
         </section>
       ) : null}
       {mockMode ? (

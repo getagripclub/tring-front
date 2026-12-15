@@ -31,9 +31,11 @@
 
 ## 웹 아이콘과 이미지
 
+[공통 스타일](../../../../web/src/styles.css)에 색상, 글자 크기, 여백과 버튼 역할을 정의한다. [로그인](../../../../web/src/login.css)도 같은 변수를 쓰며 공식 로그인 버튼에는 제공자 색을 유지한다. 달력 선택일과 상세의 나이테는 항상 두 겹이다. 큰 글자나 긴 일수는 나이테와 숫자를 분리해 보여 준다.
+
 - [공통 아이콘](../../../../web/src/components/icons/index.ts)에서 사용하는 Lucide 아이콘만 이름으로 내보낸다. 트링 전용 아이콘은 [icons](../../../../web/src/assets/icons)에 `kebab-case.svg`로 두고 `?react`를 붙여 PascalCase 이름으로 내보낸다. 단색은 `currentColor`, 기본 크기는 24px, 선 두께는 2로 맞춘다. 작은 아이콘에는 16·20px, 큰 아이콘에는 32px을 사용한다.
 - 텍스트와 함께 표시하는 아이콘에 `aria-hidden="true"`를 지정한다. 아이콘만 있는 버튼은 버튼에 `aria-label`을 지정한다.
-- [일러스트](../../../../web/src/assets/illustrations)는 로그인 그림처럼 일반 URL로 가져와 `<img>`로 표시한다. 디데이 궤도처럼 CSS 색을 상속할 때는 `?react`로 가져온다. 장식 이미지의 `alt`는 비운다.
+- [일러스트](../../../../web/src/assets/illustrations)는 로그인 그림처럼 일반 URL로 가져와 `<img>`로 표시한다. [디데이 나이테](../../../../web/src/assets/illustrations/tree-rings.svg)처럼 CSS 색을 상속할 때는 `?react`로 가져온다. 장식 이미지의 `alt`는 비운다.
 - 일반 이미지는 `web/src/assets/images/`에 WebP를 우선 사용한다. 소셜 로그인 로고는 [공식 원본과 출처](../../../../web/src/assets/brands/SOURCES.md)를 함께 유지한다. 고정 주소가 필요한 [파비콘](../../../../web/public/favicon.svg)은 `web/public/`에 둔다.
 
 ```tsx

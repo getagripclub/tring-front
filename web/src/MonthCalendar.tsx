@@ -6,7 +6,7 @@ import { DdayRetry } from './DdayViews';
 import { groupSchedules, scheduleQuery } from './api';
 import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
 import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
-import { ChevronLeft, ChevronRight } from './components/icons';
+import { ChevronLeft, ChevronRight, DdayIcon } from './components/icons';
 import { dataEnabled } from './mode';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
@@ -57,6 +57,7 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
 
   function renderDay(date: CalendarDate, weekday: string) {
     const counts = markers.get(date.day);
+    const selected = isSameDate(date, selectedDate);
     const accessibleName = [
       `${formatCalendarDate(date)} ${weekday}요일`,
       ...Array.from(counts ?? [], ([marker, count]) => `${markerLabels[marker]} ${count}개`),
@@ -67,11 +68,14 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
         type="button"
         className="calendar-day"
         aria-label={accessibleName}
-        aria-pressed={isSameDate(date, selectedDate)}
+        aria-pressed={selected}
         aria-current={isSameDate(date, today) ? 'date' : undefined}
         onClick={() => onSelectDate(date)}
       >
-        <span className="calendar-number">{date.day}</span>
+        <span className="calendar-number">
+          {selected ? <DdayIcon aria-hidden="true" /> : null}
+          {date.day}
+        </span>
         {counts ? (
           <span className="calendar-marks" aria-hidden="true">
             {Array.from(counts.keys(), (marker) => <span key={marker} className={`mark mark-${marker}`} />)}
