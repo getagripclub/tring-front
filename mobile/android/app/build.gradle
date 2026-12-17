@@ -117,6 +117,15 @@ def validateUploadSigning = tasks.register('validateTringUploadSigning') {
     }
 }
 
+tasks.matching { it.name == 'signingReport' }.configureEach {
+    doFirst {
+        // AGP prints the configured keystore path and alias for every variant.
+        if (uploadSigning.TRING_ANDROID_KEYSTORE || uploadSigning.TRING_ANDROID_KEY_ALIAS) {
+            throw new GradleException('Unset TRING_ANDROID_KEYSTORE and TRING_ANDROID_KEY_ALIAS before running signingReport.')
+        }
+    }
+}
+
 tasks.matching { it.name in ['preReleaseBuild', 'validateSigningRelease'] }.configureEach {
     dependsOn validateUploadSigning
 }
