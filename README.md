@@ -109,7 +109,7 @@ pnpm --filter tring-mobile android
 
 1. [모바일 환경 변수 예시](mobile/.env.example)를 참고해 `mobile/.env.local`에 `EXPO_PUBLIC_TRING_MODE=app`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_API_URL`과 사용할 제공자의 값을 설정합니다. API는 개발 중에도 HTTPS 주소를 사용합니다. 경로 접두사는 허용하며 쿼리, 해시, 사용자 정보는 제외합니다. 설정되지 않은 제공자는 로그인할 수 없습니다.
 2. 웹 개발 서버를 `VITE_TRING_MODE=app pnpm --filter tring-web dev --host 127.0.0.1 --port 4173 --strictPort`로 실행합니다. 개발 빌드에서 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 사용할 수 있습니다. Android는 `adb reverse tcp:4173 tcp:4173`을 연결합니다. 배포용 웹은 `VITE_TRING_MODE=app pnpm --filter tring-web build`로 만듭니다.
-3. 위의 `ios` 또는 `android` 명령으로 앱을 다시 빌드합니다. 두 명령은 먼저 `pnpm --filter tring-mobile auth:configure`를 실행합니다. Xcode나 Gradle을 직접 쓴다면 같은 환경에서 이 명령을 먼저 실행하세요. [설정 스크립트](mobile/scripts/auth-config.mjs)는 환경 변수, `mobile/.env.local`, `mobile/.env` 순으로 값을 선택해 콜백 스킴과 서명 권한 파일 경로만 `mobile/.env.native`에 기록합니다. 이 파일은 커밋하지 않습니다. 저장소의 iOS·Android 프로젝트를 사용하며 SDK 설정이 바뀌면 Metro도 다시 시작합니다.
+3. 위의 `ios` 또는 `android` 명령으로 앱을 다시 빌드합니다. 두 명령은 먼저 `pnpm --filter tring-mobile auth:configure`를 실행합니다. Xcode나 Gradle에서 Debug를 직접 빌드할 때도 같은 환경에서 이 명령을 먼저 실행하세요. [설정 스크립트](mobile/scripts/auth-config.mjs)는 Expo의 환경 변수 로딩 순서를 사용하고 콜백 스킴과 서명 권한 파일 경로만 `mobile/.env.native`에 기록합니다. 이 파일은 커밋하지 않습니다. 저장소의 iOS·Android 프로젝트를 사용하며 SDK 설정이 바뀌면 Metro도 다시 시작합니다. [Expo 환경 변수 로딩 순서](https://docs.expo.dev/guides/environment-variables/#using-multiple-env-files-to-define-separate-environments)
 
 | 제공자 | 콘솔과 앱 설정 | 백엔드 설정 |
 | --- | --- | --- |
@@ -121,6 +121,14 @@ pnpm --filter tring-mobile android
 **모바일 번들에 포함된 값은 추출할 수 있습니다.** 네이버 SDK 초기화에는 모바일 앱 전용 Client Secret이 필요합니다. 서버 전용 비밀키를 사용하지 마세요. 실제 키를 저장소, 웹 환경 변수, 로그에 남기지 않습니다.
 
 앱은 [백엔드 인증 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#accounts)에 따라 `POST /auth/oauth/{provider}`로 Google·Apple의 ID 토큰 또는 카카오·네이버의 액세스 토큰을 교환합니다. Apple에는 요청별 nonce와 제공된 이름을 함께 보냅니다. 로그인과 세션 복원 시 `GET /users/me`로 계정을 확인합니다. 트링 액세스 토큰은 앱 메모리에 두고 리프레시 토큰만 [SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)에 저장합니다. API 기준 주소별로 저장 키를 구분합니다. 주소 정보 없이 저장한 이전 버전의 토큰은 전송하지 않으므로 처음 한 번 다시 로그인합니다.
+
+### Release 설정과 버전
+
+Release를 빌드할 환경에서 `pnpm --filter tring-mobile auth:configure --release`로 네이티브 설정을 준비한 뒤 Xcode Archive 또는 Gradle Release를 실행합니다. Xcode를 Dock에서 열 때는 빌드에서도 읽을 수 있도록 모바일 설정 파일에 공개 환경 변수를 둡니다. 빌드에서 `app` 모드, HTTPS 웹·API 주소, 해당 플랫폼의 로그인 수단, 적용된 OAuth 콜백과 iOS 권한 파일을 확인합니다.
+
+Android Release는 소스 변경 없이 공개 환경 변수만 바꾸는 경우에도 최신 값이 포함되도록 JavaScript 번들을 매번 생성합니다.
+
+`mobile/app.json`의 `expo.version`, `expo.ios.buildNumber`, `expo.android.versionCode`에 표시 버전과 플랫폼별 빌드 번호를 기록합니다. Android는 이 값을 사용합니다. iOS는 Xcode의 Marketing Version과 Current Project Version으로 Info.plist를 채우므로 버전을 올릴 때 Xcode 설정도 맞춥니다. Release 빌드는 Xcode의 버전과 Bundle ID가 Expo 설정과 일치하는지 검사합니다.
 
 ### Android Release 서명
 
