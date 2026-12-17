@@ -145,6 +145,8 @@ Android Release는 소스 변경 없이 공개 환경 변수만 바꾸는 경우
 
 `keytool -printcert -jarfile mobile/android/app/build/outputs/bundle/release/app-release.aab`의 SHA-256 지문을 Play Console의 **업로드 키 인증서**와 대조합니다. Google·카카오에 스토어 설치본을 등록할 때는 Play Console의 **앱 서명 키 인증서**를 사용합니다. [Play App Signing](https://developer.android.com/studio/publish/app-signing#app-signing-google-play)
 
+개발용 인증서를 조회하려면 `TRING_ANDROID_KEYSTORE`와 `TRING_ANDROID_KEY_ALIAS`를 해제한 셸에서 `:app:signingReport`를 실행합니다.
+
 ### 계정별 일정과 로그아웃
 
 로그인하면 원래 화면으로 돌아갑니다. 달력과 목록에서 계정의 일정을 조회하고 디데이를 등록·수정·삭제할 수 있습니다. 이 모드에서는 설치 앱이 HTTPS 요청과 인증을 담당합니다. 웹은 세션을 구분하는 임시 ID, 표시할 사용자 정보와 일정 데이터만 받습니다. 앱과 웹 모두 `app` 모드이고 브리지의 `auth`와 `api` 기능을 지원해야 합니다.
