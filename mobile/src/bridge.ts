@@ -1,11 +1,13 @@
 import { isProvider, type Provider } from './auth-config.ts';
 import type { AuthState } from './auth.ts';
 import { isMessageId, readApiRequest, type ApiRequest, type ApiResponse } from './api.ts';
+import { readWidgetRequest, type WidgetRequest, type WidgetState } from './widget.ts';
 
 const bridgeVersion = 1;
 
 type WebMessage =
-  | { type: 'web-ready'; documentId?: string }
+  | { type: 'web-ready'; documentId?: string; mockDocumentId?: string }
+  | WidgetRequest
   | { type: 'sign-in'; provider: Provider }
   | { type: 'restore-session' }
   | { type: 'sign-out'; sessionId?: string }
@@ -19,9 +21,14 @@ export const appReadyMessage = {
   capabilities: ['open-dday', 'auth', 'api', 'native-tabs'],
 } as const;
 
-type PublicMessage = typeof appReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' } | { type: 'tab-focused' }
+export const widgetReadyMessage = {
+  ...appReadyMessage,
+  capabilities: [...appReadyMessage.capabilities, 'dday-widget'],
+} as const;
+
+type PublicMessage = typeof appReadyMessage | typeof widgetReadyMessage | { type: 'open-dday'; path: string } | { type: 'go-back' } | { type: 'tab-focused' }
   | { type: 'auth-state'; status: 'unavailable'; providers: [] };
-type AppMessage = PublicMessage | AuthState | ApiResponse;
+type AppMessage = PublicMessage | AuthState | ApiResponse | WidgetState;
 
 export function getDetailId(path: string): string | undefined {
   return /^\/ddays\/([a-zA-Z0-9_-]{1,64})$/.exec(path)?.[1];
@@ -55,9 +62,13 @@ export function readWebMessage(data: string): WebMessage | undefined {
       if ('mode' in message && message.mode === 'app' && 'documentId' in message && isMessageId(message.documentId)) {
         return { type: message.type, documentId: message.documentId };
       }
+      if ('mode' in message && message.mode === 'mock' && 'documentId' in message && isMessageId(message.documentId)) {
+        return { type: message.type, mockDocumentId: message.documentId };
+      }
       return { type: message.type };
     }
 
+    if (message.type === 'widget-request') return readWidgetRequest(message);
     if (message.type === 'api-request') return readApiRequest(message);
     if (message.type === 'restore-session' && Object.keys(message).length === 1) return { type: message.type };
     if (message.type === 'sign-out') {
