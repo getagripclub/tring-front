@@ -68,6 +68,12 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 
 프론트는 Cloudflare Pages 무료 플랜 정적 호스팅을 사용합니다. `main` 자동 배포 전 [무료 한도와 배포 설정](deploy/pages/README.md)을 확인하세요. 백엔드·DB는 OCI에 유지합니다.
 
+### 웹 배포 검증
+
+GitHub Actions의 **Web verification builds**에서 같은 커밋의 A·B 검증 파일을 내려받을 수 있습니다. 로컬에서 만들 때는 `VITE_WEB_RELEASE=A pnpm --filter tring-web build` 또는 `VITE_WEB_RELEASE=B pnpm --filter tring-web build`를 실행합니다. 각 빌드는 `web/dist/`를 새로 생성하므로 다음 빌드 전에 이전 결과를 따로 보관합니다. 검증 화면은 A 또는 B를 지정한 빌드에서만 표시됩니다.
+
+검증용 HTTPS 주소의 루트에 A를 먼저 배포한 뒤 같은 주소에 B를 배포합니다. 이전 버전은 호스팅 서비스의 배포 이력에 보관하고, 롤백할 때 A를 다시 활성화합니다. `index.html`은 재검증하도록 설정하고, 새 배포의 진입 문서를 공개하기 전에 정적 파일을 업로드합니다. 전환 중 기존 화면이 참조하는 이전 해시 파일도 계속 제공해야 합니다.
+
 ## 모바일 개발
 
 앱의 하단 탭은 **달력**과 **디데이** 두 개입니다. iOS 26 이상에서는 Liquid Glass, 그 이전 iOS에서는 기본 시스템 탭, Android에서는 Material 탭을 사용합니다. 디데이 추가는 각 화면 안에서 열고 로그인·상세·추가·수정 중에는 탭을 숨깁니다. Android에서 목록의 시스템 뒤로 가기는 달력 탭을 엽니다. 브라우저와 기존 앱에서는 달력의 **디데이 목록** 링크를 사용합니다.

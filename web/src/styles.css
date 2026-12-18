@@ -855,3 +855,20 @@ body:has(.delete-dialog[open]) {
 @keyframes appear {
   from { opacity: 0; transform: translateY(8px); }
 }
+
+.release-screen {
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 100dvh;
+  padding: 1.5rem;
+  background: #f5f0ff;
+  color: #30214b;
+  text-align: center;
+}
+
+.release-screen[data-version='B'] {
+  background: #e8f5ef;
+  color: #123b2a;
+}
