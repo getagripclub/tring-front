@@ -9,5 +9,3 @@ dist/
 .kotlin/
 *.tsbuildinfo
 expo-env.d.ts
-
-/.cdn/
