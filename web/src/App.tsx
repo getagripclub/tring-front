@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Mous
 import { ApiError, ddayQuery, toDday, TringQueryClient } from './api';
 import { createAuthBridge, type AuthState, type SignedIn } from './auth';
 import { getSeoulToday } from './calendar-date';
-import { ChevronLeft, Pencil, Plus } from './components/icons';
+import { ChevronLeft, DdayIcon, Pencil, Plus } from './components/icons';
 import { getDdayDetailPath, isDdayId, type Dday } from './dday';
 import { DdayForm } from './DdayForm';
 import { DeleteDday } from './DeleteDday';
@@ -15,6 +15,7 @@ import { appMode, dataEnabled, mockMode } from './mode';
 import { MonthCalendar } from './MonthCalendar';
 import { createNativeApi } from './native-api';
 import { sessionEntry, syncSessionHistory } from './session-history';
+import { useDdayWidget } from './useDdayWidget';
 
 declare global {
   interface Window {
@@ -94,6 +95,7 @@ type Access = { auth: AuthState; client?: TringQueryClient };
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [nativeTabs, setNativeTabs] = useState(false);
+  const [widgetPage, setWidgetPage] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
   const [{ auth, client }, setAccess] = useState<Access>(() => ({
     auth: { status: 'connecting', providers: [] },
@@ -176,6 +178,7 @@ export function App() {
         const hasTabs = canOpenDday && capabilities.includes('native-tabs');
         if (hasTabs && window.location.pathname === ddayListPath) tabRoot = ddayListPath;
         setNativeTabs(hasTabs);
+        setWidgetPage(capabilities.includes('dday-widget') ? documentId : undefined);
         setAppConnected(canOpenDday);
         authBridge?.setCapabilities(capabilities);
       } else if (message.type === 'tab-focused') {
@@ -215,12 +218,12 @@ export function App() {
     window.addEventListener('popstate', updatePath);
     if (bridge) {
       window.addEventListener('tring:app-message', handleAppMessage);
-      if (appMode) {
+      if (appMode || (mockMode && typeof crypto.randomUUID === 'function')) {
         documentId ??= crypto.randomUUID();
         document.documentElement.dataset.tringDocument = documentId;
       }
       bridge.postMessage(JSON.stringify({
-        type: 'web-ready', version: bridgeVersion, mode: appMode ? 'app' : undefined, documentId,
+        type: 'web-ready', version: bridgeVersion, mode: appMode ? 'app' : mockMode ? 'mock' : undefined, documentId,
       }));
     }
 
@@ -257,6 +260,7 @@ export function App() {
         setPathname={setPathname}
         appConnected={appConnected}
         nativeTabs={nativeTabs}
+        widgetPage={widgetPage}
         deleteDialog={deleteDialog}
       />
     </QueryClientProvider>
@@ -270,10 +274,12 @@ type CalendarAppProps = {
   setPathname: (path: string) => void;
   appConnected: boolean;
   nativeTabs: boolean;
+  widgetPage?: string;
   deleteDialog: RefObject<HTMLDialogElement | null>;
 };
 
-function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, nativeTabs, deleteDialog }: CalendarAppProps) {
+function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, nativeTabs, widgetPage, deleteDialog }: CalendarAppProps) {
+  const widget = useDdayWidget(widgetPage, account?.sessionId);
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
   const [savedId, setSavedId] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -416,7 +422,24 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
             <DdayDetail entry={detail.data} today={today} />
             {savedId === entryId ? <p className="dday-updated" role="status">수정했습니다.</p> : null}
             {dataEnabled ? (
-              <DeleteDday key={pathname} entry={detail.data} dialog={deleteDialog} onDeleted={handleDeleted} />
+              <div className="dday-manage">
+                {widget ? (
+                  <button
+                    type="button"
+                    className="action"
+                    disabled={widget.selectedId === undefined && !widget.error}
+                    onClick={() => widget.toggle(detail.data)}
+                  >
+                    <DdayIcon width={20} height={20} aria-hidden="true" />
+                    {widget.selectedId === undefined && widget.error ? '다시 시도' :
+                      widget.selectedId === entryId ? '위젯에서 해제' : '위젯에 표시'}
+                  </button>
+                ) : null}
+                <DeleteDday key={pathname} entry={detail.data} dialog={deleteDialog} onDeleted={handleDeleted} />
+              </div>
+            ) : null}
+            {widget?.error ? (
+              <p className="dday-error" role="alert">위젯에 연결하지 못했습니다. 다시 시도해 주세요.</p>
             ) : null}
           </>
         )

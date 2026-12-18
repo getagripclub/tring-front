@@ -1,19 +1,23 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Linking, NativeModules, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { URL } from 'react-native-url-polyfill';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
-import { appReadyMessage, getDetailId, readWebMessage, sendToAppPage, sendToWeb } from './bridge';
+import { appReadyMessage, getDetailId, readWebMessage, sendToAppPage, sendToWeb, widgetReadyMessage } from './bridge';
 import { colors } from './colors';
 import { nativeAuth } from './native-auth';
 import { bundleEntryUrl, fetchBundleVersion } from './web-bundle';
 import { getWebUrl } from './web-url';
+import { accountOwner, widgetOwner, type WidgetState, type WidgetStore } from './widget';
 
 const webUrl = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL, URL, __DEV__);
 const bundleOrigin = webUrl?.protocol === 'https:' && process.env.EXPO_PUBLIC_TRING_WEB_BUNDLES === 'true'
   ? webUrl.origin : undefined;
+
+const widget: WidgetStore | undefined = Platform.OS === 'ios' ? NativeModules.DdayWidgetBridge : undefined;
+const mockWidget = __DEV__ && !process.env.EXPO_PUBLIC_TRING_MODE && webUrl?.protocol === 'http:';
 
 export const TabBarVisibility = createContext<(visible: boolean) => void>(() => {});
 
@@ -32,6 +36,7 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
   const canGoBackInWeb = useRef(false);
   const bridgeReady = useRef(false);
   const appPage = useRef<string | undefined>(undefined);
+  const widgetPage = useRef<string | undefined>(undefined);
   const router = useRouter();
   const { ddayId } = useLocalSearchParams<{ ddayId?: string }>();
   const detailPath = typeof ddayId === 'string' ? `/ddays/${ddayId}` : '';
@@ -74,10 +79,15 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
   }
 
   useEffect(() => nativeAuth.subscribe((state) => {
+    if (widget && tab === 'calendar' && !mockWidget && state.status !== 'restoring' && state.status !== 'restore-failed') {
+      // Also invalidate the shared snapshot when the web document has gone away.
+      const owner = state.status === 'signed-in' ? accountOwner(state.user.id) : '';
+      void widget.apply('read', owner, {}).catch(() => {});
+    }
     if (webUrl && appPage.current) {
       webView.current?.injectJavaScript(sendToAppPage(webUrl.origin, appPage.current, state));
     }
-  }), []);
+  }), [tab]);
 
   useLayoutEffect(() => {
     if (focused) setTabBarVisible(showTabs);
@@ -127,13 +137,28 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
     if (message?.type === 'web-ready') {
       bridgeReady.current = true;
       appPage.current = message.documentId;
+      widgetPage.current = mockWidget ? message.mockDocumentId : message.documentId;
+      const ready = widget && widgetPage.current ? widgetReadyMessage : appReadyMessage;
       const detail = pendingPath ? [{ type: 'open-dday' as const, path: pendingPath }] : [];
       const script = appPage.current
-        ? sendToAppPage(webUrl.origin, appPage.current, appReadyMessage, nativeAuth.current(), ...detail)
-        : sendToWeb(webUrl.origin, appReadyMessage, { type: 'auth-state', status: 'unavailable', providers: [] }, ...detail);
+        ? sendToAppPage(webUrl.origin, appPage.current, ready, nativeAuth.current(), ...detail)
+        : sendToWeb(webUrl.origin, ready, { type: 'auth-state', status: 'unavailable', providers: [] }, ...detail);
 
       webView.current?.injectJavaScript(script);
       if (appPage.current && nativeAuth.current().status === 'restoring') void nativeAuth.restore();
+    } else if (message?.type === 'widget-request' && widget && bridgeReady.current) {
+      const owner = widgetOwner(message, widgetPage.current, nativeAuth.current(), mockWidget);
+      if (!owner) return;
+      const { action, sessionId, documentId, type: _type, ...item } = message;
+      const reply = (state: WidgetState) => {
+        if (bridgeReady.current && widgetOwner(message, widgetPage.current, nativeAuth.current(), mockWidget) === owner) {
+          webView.current?.injectJavaScript(sendToAppPage(webUrl.origin, documentId, state));
+        }
+      };
+      void widget.apply(action, owner, item).then(
+        (selectedId) => reply({ type: 'widget-state', sessionId, selectedId: selectedId ?? null }),
+        () => reply({ type: 'widget-state', sessionId, error: true }),
+      );
     } else if (message?.type === 'sign-in' && appPage.current) {
       void nativeAuth.signIn(message.provider);
     } else if (message?.type === 'restore-session' && appPage.current) {
