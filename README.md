@@ -85,6 +85,16 @@ pnpm --filter tring-mobile android
 
 앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
 
+### iOS 디데이 위젯
+
+1. 위젯 확장을 포함한 iOS 앱과 새 웹을 엽니다. [로컬 개발 서버](#로컬에서-딥링크-확인)에서는 웹과 앱의 모드를 모두 비우고 개발 빌드에 `EXPO_PUBLIC_WEB_URL=http://localhost:4173`을 설정합니다. 로그인할 때는 아래의 앱 모드 설정을 따릅니다.
+2. 디데이 상세에서 **위젯에 표시**를 누릅니다. 다른 디데이를 선택하면 이 기기의 모든 트링 위젯이 새 항목을 표시합니다. **위젯에서 해제**를 누르면 선택을 지웁니다.
+3. iPhone의 위젯 갤러리에서 **트링 디데이**를 추가합니다. 홈 화면에는 소형, 잠금 화면에는 직사각형 또는 원형을 추가할 수 있습니다. 세 위젯에는 같은 디데이 한 건이 표시됩니다. 위젯을 누르면 해당 디데이 상세가 열립니다.
+
+일수는 서울 날짜를 기준으로 계산합니다. 위젯은 앱에 저장된 제목과 기준일을 사용하며 서버를 직접 조회하지 않습니다. 이 기기에서 선택한 항목을 수정·삭제하거나 로그아웃하면 앱이 갱신을 요청합니다. 실제 반영 시점은 iOS가 결정합니다.
+
+실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. 개발용 번들 ID는 `com.example.tring`과 `com.example.tring.DdayWidget`이며 공유 그룹은 `group.com.example.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
+
 ### 앱 로그인
 
 기본 개발 서버는 MSW를 사용합니다. 모드가 없는 정적 빌드는 데이터 요청이 차단된 미리보기입니다. 실제 로그인 경로를 확인하려면 웹과 앱의 모드를 모두 `app`으로 설정합니다. 일반 브라우저에서는 앱으로 열라는 안내가 표시됩니다.
@@ -103,6 +113,23 @@ pnpm --filter tring-mobile android
 **모바일 번들에 포함된 값은 추출할 수 있습니다.** 네이버 SDK 초기화에는 모바일 앱 전용 Client Secret이 필요합니다. 서버 전용 비밀키를 사용하지 마세요. 실제 키를 저장소, 웹 환경 변수, 로그에 남기지 않습니다.
 
 앱은 [백엔드 인증 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#accounts)에 따라 `POST /auth/oauth/{provider}`로 Google·Apple의 ID 토큰 또는 카카오·네이버의 액세스 토큰을 교환합니다. Apple에는 요청별 nonce와 제공된 이름을 함께 보냅니다. 로그인과 세션 복원 시 `GET /users/me`로 계정을 확인합니다. 트링 액세스 토큰은 앱 메모리에 두고 리프레시 토큰만 [SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)에 저장합니다. API 기준 주소별로 저장 키를 구분합니다. 주소 정보 없이 저장한 이전 버전의 토큰은 전송하지 않으므로 처음 한 번 다시 로그인합니다.
+
+### Android Release 서명
+
+업로드 키 파일은 저장소 밖에 보관하고 아래 값을 빌드 셸이나 CI 비밀 변수로 주입합니다.
+
+| 환경 변수 | 값 |
+| --- | --- |
+| `TRING_ANDROID_KEYSTORE` | JKS 또는 PKCS12 키 저장소의 절대 경로 |
+| `TRING_ANDROID_KEYSTORE_PASSWORD` | 키 저장소 암호 |
+| `TRING_ANDROID_KEY_ALIAS` | 업로드 키 별칭 |
+| `TRING_ANDROID_KEY_PASSWORD` | 업로드 키 암호 |
+
+`(cd mobile/android && ./gradlew :app:bundleRelease)`로 AAB를 빌드합니다. Release는 서명 설정을 검사하며, 누락된 항목이 있으면 빌드를 중단합니다. Debug는 기존 개발용 서명을 사용합니다. 암호나 키 저장소 경로를 확인할 때는 빌드 로그와 명령 기록에 값이 남지 않게 합니다.
+
+`keytool -printcert -jarfile mobile/android/app/build/outputs/bundle/release/app-release.aab`의 SHA-256 지문을 Play Console의 **업로드 키 인증서**와 대조합니다. Google·카카오에 스토어 설치본을 등록할 때는 Play Console의 **앱 서명 키 인증서**를 사용합니다. [Play App Signing](https://developer.android.com/studio/publish/app-signing#app-signing-google-play)
+
+개발용 인증서를 조회하려면 `TRING_ANDROID_KEYSTORE`와 `TRING_ANDROID_KEY_ALIAS`를 해제한 셸에서 `:app:signingReport`를 실행합니다.
 
 ### 계정별 일정과 로그아웃
 
