@@ -122,6 +122,23 @@ pnpm --filter tring-mobile android
 
 앱은 [백엔드 인증 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#accounts)에 따라 `POST /auth/oauth/{provider}`로 Google·Apple의 ID 토큰 또는 카카오·네이버의 액세스 토큰을 교환합니다. Apple에는 요청별 nonce와 제공된 이름을 함께 보냅니다. 로그인과 세션 복원 시 `GET /users/me`로 계정을 확인합니다. 트링 액세스 토큰은 앱 메모리에 두고 리프레시 토큰만 [SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)에 저장합니다. API 기준 주소별로 저장 키를 구분합니다. 주소 정보 없이 저장한 이전 버전의 토큰은 전송하지 않으므로 처음 한 번 다시 로그인합니다.
 
+### Android Release 서명
+
+업로드 키 파일은 저장소 밖에 보관하고 아래 값을 빌드 셸이나 CI 비밀 변수로 주입합니다.
+
+| 환경 변수 | 값 |
+| --- | --- |
+| `TRING_ANDROID_KEYSTORE` | JKS 또는 PKCS12 키 저장소의 절대 경로 |
+| `TRING_ANDROID_KEYSTORE_PASSWORD` | 키 저장소 암호 |
+| `TRING_ANDROID_KEY_ALIAS` | 업로드 키 별칭 |
+| `TRING_ANDROID_KEY_PASSWORD` | 업로드 키 암호 |
+
+`(cd mobile/android && ./gradlew :app:bundleRelease)`로 AAB를 빌드합니다. Release는 서명 설정을 검사하며, 누락된 항목이 있으면 빌드를 중단합니다. Debug는 기존 개발용 서명을 사용합니다. 암호나 키 저장소 경로를 확인할 때는 빌드 로그와 명령 기록에 값이 남지 않게 합니다.
+
+`keytool -printcert -jarfile mobile/android/app/build/outputs/bundle/release/app-release.aab`의 SHA-256 지문을 Play Console의 **업로드 키 인증서**와 대조합니다. Google·카카오에 스토어 설치본을 등록할 때는 Play Console의 **앱 서명 키 인증서**를 사용합니다. [Play App Signing](https://developer.android.com/studio/publish/app-signing#app-signing-google-play)
+
+개발용 인증서를 조회하려면 `TRING_ANDROID_KEYSTORE`와 `TRING_ANDROID_KEY_ALIAS`를 해제한 셸에서 `:app:signingReport`를 실행합니다.
+
 ### 계정별 일정과 로그아웃
 
 로그인하면 원래 화면으로 돌아갑니다. 달력과 목록에서 계정의 일정을 조회하고 디데이를 등록·수정·삭제할 수 있습니다. 이 모드에서는 설치 앱이 HTTPS 요청과 인증을 담당합니다. 웹은 세션을 구분하는 임시 ID, 표시할 사용자 정보와 일정 데이터만 받습니다. 앱과 웹 모두 `app` 모드이고 브리지의 `auth`와 `api` 기능을 지원해야 합니다.
