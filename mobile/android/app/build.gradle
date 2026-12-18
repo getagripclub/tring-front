@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+def auth = new Properties()
+def authFile = rootProject.file('../.env.native')
+if (authFile.exists()) authFile.withInputStream { auth.load(it) }
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -81,6 +84,52 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def uploadSigning = [
+    'TRING_ANDROID_KEYSTORE',
+    'TRING_ANDROID_KEYSTORE_PASSWORD',
+    'TRING_ANDROID_KEY_ALIAS',
+    'TRING_ANDROID_KEY_PASSWORD',
+].collectEntries { name -> [(name): providers.environmentVariable(name).orNull] }
+def uploadKeystore = uploadSigning.TRING_ANDROID_KEYSTORE?.trim()
+    ? rootProject.file(uploadSigning.TRING_ANDROID_KEYSTORE) : null
+def validateUploadSigning = tasks.register('validateTringUploadSigning') {
+    doLast {
+        def missing = uploadSigning.findAll { name, value -> !value?.trim() }.keySet()
+        if (!missing.isEmpty()) {
+            throw new GradleException("Android Release requires: ${missing.join(', ')}")
+        }
+        if (!uploadKeystore.isFile()) {
+            throw new GradleException('TRING_ANDROID_KEYSTORE must point to an existing keystore file.')
+        }
+        try {
+            def keystore = java.security.KeyStore.getInstance(
+                uploadKeystore, uploadSigning.TRING_ANDROID_KEYSTORE_PASSWORD.toCharArray()
+            )
+            def key = keystore.getKey(
+                uploadSigning.TRING_ANDROID_KEY_ALIAS, uploadSigning.TRING_ANDROID_KEY_PASSWORD.toCharArray()
+            )
+            if (!(key instanceof java.security.PrivateKey)) {
+                throw new GradleException('TRING_ANDROID_KEY_ALIAS must identify a private key.')
+            }
+        } catch (IOException | java.security.GeneralSecurityException ignored) {
+            throw new GradleException('Check TRING_ANDROID_KEYSTORE, TRING_ANDROID_KEYSTORE_PASSWORD, TRING_ANDROID_KEY_ALIAS, and TRING_ANDROID_KEY_PASSWORD.')
+        }
+    }
+}
+
+tasks.matching { it.name == 'signingReport' }.configureEach {
+    doFirst {
+        // AGP prints the configured keystore path and alias for every variant.
+        if (uploadSigning.TRING_ANDROID_KEYSTORE || uploadSigning.TRING_ANDROID_KEY_ALIAS) {
+            throw new GradleException('Unset TRING_ANDROID_KEYSTORE and TRING_ANDROID_KEY_ALIAS before running signingReport.')
+        }
+    }
+}
+
+tasks.matching { it.name in ['preReleaseBuild', 'validateSigningRelease'] }.configureEach {
+    dependsOn validateUploadSigning
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -94,6 +143,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "0.1.0"
+        manifestPlaceholders.tringKakaoScheme = auth.getProperty('TRING_KAKAO_SCHEME', 'tring-kakao-disabled')
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -104,15 +154,19 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            storeFile uploadKeystore
+            storePassword uploadSigning.TRING_ANDROID_KEYSTORE_PASSWORD
+            keyAlias uploadSigning.TRING_ANDROID_KEY_ALIAS
+            keyPassword uploadSigning.TRING_ANDROID_KEY_PASSWORD
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

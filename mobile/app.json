@@ -3,6 +3,7 @@
     "name": "트링",
     "slug": "tring",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "scheme": "tring-dev",
     "platforms": [
       "ios",
@@ -12,7 +13,12 @@
       "bundleIdentifier": "com.example.tring"
     },
     "android": {
-      "package": "com.example.tring"
+      "package": "com.example.tring",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#005D52"
+      }
     },
     "plugins": [
       "expo-router",

@@ -1,3 +1,12 @@
 packages:
   - web
   - mobile
+
+allowBuilds:
+  dooboolab-welcome: false
+
+# AppleButton.ios.js imports prop-types, which this release omits from its manifest.
+packageExtensions:
+  '@invertase/react-native-apple-authentication@2.5.1':
+    dependencies:
+      prop-types: 15.8.1

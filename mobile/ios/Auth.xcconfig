@@ -1,0 +1,5 @@
+TRING_GOOGLE_SCHEME = tring-google-disabled
+TRING_KAKAO_SCHEME = tring-kakao-disabled
+TRING_NAVER_SCHEME = tring-naver-disabled
+TRING_ENTITLEMENTS = app/app.entitlements
+#include? "../.env.native"
