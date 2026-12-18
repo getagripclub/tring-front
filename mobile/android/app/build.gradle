@@ -6,6 +6,14 @@ def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 def auth = new Properties()
 def authFile = rootProject.file('../.env.native')
 if (authFile.exists()) authFile.withInputStream { auth.load(it) }
+def kakaoScheme = auth.getProperty('TRING_KAKAO_SCHEME', 'tring-kakao-disabled')
+def expoConfig = new groovy.json.JsonSlurper().parse(rootProject.file('../app.json')).expo
+
+def validateReleaseConfig = tasks.register('validateTringReleaseConfig', Exec) {
+    workingDir projectRoot
+    commandLine 'node', 'scripts/auth-config.mjs', '--check', 'android'
+    environment 'TRING_KAKAO_SCHEME', kakaoScheme
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -130,6 +138,16 @@ tasks.matching { it.name in ['preReleaseBuild', 'validateSigningRelease'] }.conf
     dependsOn validateUploadSigning
 }
 
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    dependsOn validateReleaseConfig
+}
+
+tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
+    dependsOn validateReleaseConfig
+    // React Native's task inputs omit the environment Expo inlines into the bundle.
+    outputs.upToDateWhen { false }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -138,12 +156,12 @@ android {
 
     namespace 'com.example.tring'
     defaultConfig {
-        applicationId 'com.example.tring'
+        applicationId expoConfig.android.package
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
-        manifestPlaceholders.tringKakaoScheme = auth.getProperty('TRING_KAKAO_SCHEME', 'tring-kakao-disabled')
+        versionCode expoConfig.android.versionCode
+        versionName expoConfig.version
+        manifestPlaceholders.tringKakaoScheme = kakaoScheme
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
