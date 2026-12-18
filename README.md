@@ -14,28 +14,6 @@ pnpm -r typecheck
 
 의존성을 추가할 때는 `pnpm --filter tring-web add <패키지>` 또는 `pnpm --filter tring-mobile add <패키지>`로 대상 앱을 지정합니다.
 
-## CI와 CDN 웹 번들
-
-PR(초안 포함)과 `main` push에서 프론트 테스트, Expo 타입 검사, 앱 모드 웹 빌드를 실행합니다. GitHub Actions의 `tring-cdn-<commit SHA>` 산출물은 업로드 가능한 정적 사이트입니다. CI는 CDN에 자동 게시하지 않고 Cloudflare 권한이나 비밀값도 필요로 하지 않습니다.
-
-CDN 구조:
-
-- `/version.json`: 현재 Git 커밋 SHA 하나를 담은 manifest. `Cache-Control: no-store`.
-- `/releases/<SHA>/`: 해당 SHA의 HTML과 해시가 붙은 JS·CSS. SHA 경로를 다시 쓰지 않고 장기 캐시합니다.
-- `/`, `/ddays` 등: 기존 웹 경로를 유지합니다. 루트 HTML은 현재 SHA 아래의 정적 파일을 참조합니다.
-
-새 환경은 [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) 프로젝트로 만들면 사용자 도메인 없이 `https://<프로젝트>.pages.dev`를 사용할 수 있습니다. 검증된 Actions 산출물을 풀어 `index.html`, `version.json`, `releases/`, `_headers`가 폴더 최상단에 함께 있는 상태로 업로드합니다. `version.json`과 정적 파일은 한 배포에서 같이 전환하고, Cloudflare에 `version.json`을 강제 캐시하는 규칙을 추가하지 않습니다. `404.html`을 추가하지 않아 직접 접근한 디데이 경로는 Pages의 SPA fallback을 사용합니다. [캐시 헤더 안내](https://developers.cloudflare.com/pages/configuration/headers/)
-
-첫 테스트 이후 업데이트할 때는 예전 WebView가 참조하는 번들을 당장 지우지 않습니다. 앞서 보존한 CDN 폴더를 네 번째 인자로 주면 이전 버전을 함께 포함하는 새 업로드 폴더를 만들 수 있습니다. 같은 SHA의 내용은 바꾸지 말고, 롤백은 이전 Pages 배포로 전환합니다.
-
-```sh
-SHA="$(git rev-parse HEAD)"
-VITE_TRING_MODE=app pnpm --filter tring-web build --base="/releases/${SHA}/"
-node scripts/package-cdn.mjs "$SHA" web/dist .cdn /path/to/previous-cdn
-```
-
-테스트용 네이티브 빌드에는 `EXPO_PUBLIC_WEB_URL=https://<프로젝트>.pages.dev`와 `EXPO_PUBLIC_TRING_WEB_BUNDLES=true`를 넣습니다. 첫 로드 때 manifest를 읽고, 이미 열린 화면은 포그라운드나 탭 재선택 시 변경을 확인합니다. 새 버전이 있어도 작성 중인 화면을 강제로 새로고침하지 않습니다. 저장 후 **새 버전 열기**를 누르거나 다음 앱 실행에서 새 번들을 받습니다. manifest가 없거나 응답하지 않으면 기존 웹 주소로 시작합니다. 실제 API 주소는 별도 HTTPS `EXPO_PUBLIC_API_URL` 설정이 필요합니다.
-
 ## 앱 아이콘과 시작 화면
 
 [웹 아이콘 사용 규칙](.agents/skills/tring-architecture/references/overview.md#웹-아이콘과-이미지)과 [앱 아이콘 원본 및 스토어별 파일](mobile/assets/README.md)을 확인하세요. 원본을 교체하면 macOS에서 `pnpm --filter tring-mobile icons:export`를 실행하고 `node --test mobile/tests/icons.test.mjs`로 검사합니다. 홈 화면 아이콘과 시작 화면 변경은 앱을 다시 빌드해야 반영됩니다.
@@ -85,6 +63,10 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 웹 화면 주소는 `/ddays`, 데이터 요청은 `/api/ddays`입니다. Vite가 `/api`를 떼고 MSW에 전달하고, 등록하지 않은 요청은 로컬에서 404로 종료됩니다. 등록한 디데이는 같은 개발 서버를 쓰는 다른 기기에서 다시 조회할 때 보입니다. Vite를 재시작하면 등록한 항목은 사라집니다. 정적 배포 파일에는 MSW와 예시가 포함되지 않습니다.
 
 `node --test web/tests/api.test.mjs`는 각 테스트에서 별도 MSW 핸들러를 만들어 개발 중인 서버와 독립적으로 실행합니다.
+
+## Cloudflare Pages 프론트 배포
+
+프론트는 Cloudflare Pages 무료 플랜 정적 호스팅을 사용합니다. `main` 자동 배포 전 [무료 한도와 배포 설정](deploy/pages/README.md)을 확인하세요. 백엔드·DB는 OCI에 유지합니다.
 
 ## 모바일 개발
 
