@@ -14,28 +14,6 @@ pnpm -r typecheck
 
 의존성을 추가할 때는 `pnpm --filter tring-web add <패키지>` 또는 `pnpm --filter tring-mobile add <패키지>`로 대상 앱을 지정합니다.
 
-## CI와 CDN 웹 번들
-
-PR(초안 포함)과 `main` push에서 프론트 테스트, Expo 타입 검사, 앱 모드 웹 빌드를 실행합니다. GitHub Actions의 `tring-cdn-<commit SHA>` 산출물은 업로드 가능한 정적 사이트입니다. CI는 CDN에 자동 게시하지 않고 Cloudflare 권한이나 비밀값도 필요로 하지 않습니다.
-
-CDN 구조:
-
-- `/version.json`: 현재 Git 커밋 SHA 하나를 담은 manifest. `Cache-Control: no-store`.
-- `/releases/<SHA>/`: 해당 SHA의 HTML과 해시가 붙은 JS·CSS. SHA 경로를 다시 쓰지 않고 장기 캐시합니다.
-- `/`, `/ddays` 등: 기존 웹 경로를 유지합니다. 루트 HTML은 현재 SHA 아래의 정적 파일을 참조합니다.
-
-새 환경은 [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) 프로젝트로 만들면 사용자 도메인 없이 `https://<프로젝트>.pages.dev`를 사용할 수 있습니다. 검증된 Actions 산출물을 풀어 `index.html`, `version.json`, `releases/`, `_headers`가 폴더 최상단에 함께 있는 상태로 업로드합니다. `version.json`과 정적 파일은 한 배포에서 같이 전환하고, Cloudflare에 `version.json`을 강제 캐시하는 규칙을 추가하지 않습니다. `404.html`을 추가하지 않아 직접 접근한 디데이 경로는 Pages의 SPA fallback을 사용합니다. [캐시 헤더 안내](https://developers.cloudflare.com/pages/configuration/headers/)
-
-첫 테스트 이후 업데이트할 때는 예전 WebView가 참조하는 번들을 당장 지우지 않습니다. 앞서 보존한 CDN 폴더를 네 번째 인자로 주면 이전 버전을 함께 포함하는 새 업로드 폴더를 만들 수 있습니다. 같은 SHA의 내용은 바꾸지 말고, 롤백은 이전 Pages 배포로 전환합니다.
-
-```sh
-SHA="$(git rev-parse HEAD)"
-VITE_TRING_MODE=app pnpm --filter tring-web build --base="/releases/${SHA}/"
-node scripts/package-cdn.mjs "$SHA" web/dist .cdn /path/to/previous-cdn
-```
-
-테스트용 네이티브 빌드에는 `EXPO_PUBLIC_WEB_URL=https://<프로젝트>.pages.dev`와 `EXPO_PUBLIC_TRING_WEB_BUNDLES=true`를 넣습니다. 첫 로드 때 manifest를 읽고, 이미 열린 화면은 포그라운드나 탭 재선택 시 변경을 확인합니다. 새 버전이 있어도 작성 중인 화면을 강제로 새로고침하지 않습니다. 저장 후 **새 버전 열기**를 누르거나 다음 앱 실행에서 새 번들을 받습니다. manifest가 없거나 응답하지 않으면 기존 웹 주소로 시작합니다. 실제 API 주소는 별도 HTTPS `EXPO_PUBLIC_API_URL` 설정이 필요합니다.
-
 ## 앱 아이콘과 시작 화면
 
 [웹 아이콘 사용 규칙](.agents/skills/tring-architecture/references/overview.md#웹-아이콘과-이미지)과 [앱 아이콘 원본 및 스토어별 파일](mobile/assets/README.md)을 확인하세요. 원본을 교체하면 macOS에서 `pnpm --filter tring-mobile icons:export`를 실행하고 `node --test mobile/tests/icons.test.mjs`로 검사합니다. 홈 화면 아이콘과 시작 화면 변경은 앱을 다시 빌드해야 반영됩니다.
@@ -86,6 +64,16 @@ curl 'http://localhost:4173/api/ddays/6f1b1c3e-8a0d-4e2a-9c3b-1d2e3f4a5b6c'
 
 `node --test web/tests/api.test.mjs`는 각 테스트에서 별도 MSW 핸들러를 만들어 개발 중인 서버와 독립적으로 실행합니다.
 
+## Cloudflare Pages 프론트 배포
+
+프론트는 Cloudflare Pages 무료 플랜 정적 호스팅을 사용합니다. `main` 자동 배포 전 [무료 한도와 배포 설정](deploy/pages/README.md)을 확인하세요. 백엔드·DB는 OCI에 유지합니다.
+
+### 웹 배포 검증
+
+GitHub Actions의 **Web verification builds**에서 같은 커밋의 A·B 검증 파일을 내려받을 수 있습니다. 로컬에서 만들 때는 `VITE_WEB_RELEASE=A pnpm --filter tring-web build` 또는 `VITE_WEB_RELEASE=B pnpm --filter tring-web build`를 실행합니다. 각 빌드는 `web/dist/`를 새로 생성하므로 다음 빌드 전에 이전 결과를 따로 보관합니다. 검증 화면은 A 또는 B를 지정한 빌드에서만 표시됩니다.
+
+검증용 HTTPS 주소의 루트에 A를 먼저 배포한 뒤 같은 주소에 B를 배포합니다. 이전 버전은 호스팅 서비스의 배포 이력에 보관하고, 롤백할 때 A를 다시 활성화합니다. `index.html`은 재검증하도록 설정하고, 새 배포의 진입 문서를 공개하기 전에 정적 파일을 업로드합니다. 전환 중 기존 화면이 참조하는 이전 해시 파일도 계속 제공해야 합니다.
+
 ## 모바일 개발
 
 앱의 하단 탭은 **달력**과 **디데이** 두 개입니다. iOS 26 이상에서는 Liquid Glass, 그 이전 iOS에서는 기본 시스템 탭, Android에서는 Material 탭을 사용합니다. 디데이 추가는 각 화면 안에서 열고 로그인·상세·추가·수정 중에는 탭을 숨깁니다. Android에서 목록의 시스템 뒤로 가기는 달력 탭을 엽니다. 브라우저와 기존 앱에서는 달력의 **디데이 목록** 링크를 사용합니다.
@@ -99,7 +87,7 @@ pnpm --filter tring-mobile ios
 pnpm --filter tring-mobile android
 ```
 
-개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 개발용 앱 식별자는 `com.example.tring`, URL 스킴은 `tring-dev`입니다.
+개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 앱 식별자는 iOS `club.getagrip.tring`과 Android `com.example.tring`입니다. 개발용 URL 스킴은 `tring-dev`입니다.
 
 앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
 
@@ -111,7 +99,7 @@ pnpm --filter tring-mobile android
 
 일수는 서울 날짜를 기준으로 계산합니다. 위젯은 앱에 저장된 제목과 기준일을 사용하며 서버를 직접 조회하지 않습니다. 이 기기에서 선택한 항목을 수정·삭제하거나 로그아웃하면 앱이 갱신을 요청합니다. 실제 반영 시점은 iOS가 결정합니다.
 
-실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. 개발용 번들 ID는 `com.example.tring`과 `com.example.tring.DdayWidget`이며 공유 그룹은 `group.com.example.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
+실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. iOS 번들 ID는 `club.getagrip.tring`과 `club.getagrip.tring.DdayWidget`이며 공유 그룹은 `group.club.getagrip.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
 
 ### 앱 로그인
 
@@ -201,4 +189,4 @@ pnpm --filter tring-web dev --host 127.0.0.1 --port 4174 --strictPort
 
 다른 터미널에서 `EXPO_PUBLIC_WEB_URL=http://localhost:4174 pnpm --filter tring-mobile start`로 Metro를 시작합니다. Android는 `adb reverse tcp:4174 tcp:4174`를 연결합니다. 개발 빌드에서 해당 Metro 서버를 선택하고 **앱 연결됨**을 확인합니다.
 
-Maestro에서 `com.example.tring`을 열고 12월 18일 등록 → 다음 해 1월 8일로 수정 → 앱 재실행 후 날짜 확인 → 삭제 → 앱 재실행 후 삭제 확인 순서로 테스트합니다. 한 흐름이 끝날 때까지 Vite와 Metro는 계속 실행합니다. 기기별 조건과 기대 결과는 [검증 가이드](.agents/skills/tring-architecture/references/verification.md#maestro로-등록부터-삭제까지-확인)를 참고하세요.
+Maestro에서 플랫폼별 앱 식별자로 트링을 열고 12월 18일 등록 → 다음 해 1월 8일로 수정 → 앱 재실행 후 날짜 확인 → 삭제 → 앱 재실행 후 삭제 확인 순서로 테스트합니다. 한 흐름이 끝날 때까지 Vite와 Metro는 계속 실행합니다. 기기별 조건과 기대 결과는 [검증 가이드](.agents/skills/tring-architecture/references/verification.md#maestro로-등록부터-삭제까지-확인)를 참고하세요.

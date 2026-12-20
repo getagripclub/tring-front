@@ -44,7 +44,7 @@ export function authConfig(env: Environment, platform: string, Url: UrlConstruct
     if (ios ? env.appleIos : env.appleServiceId && httpsUrl(env.appleRedirect, Url)) enabled.push('apple');
     if (env.kakaoKey && /^[a-zA-Z0-9]+$/.test(env.kakaoKey)) enabled.push('kakao');
     if (env.naverId && env.naverSecret && (!ios || (
-      /^[a-z][a-z0-9+.-]*$/.test(env.naverScheme) && !['tring-dev', 'exp+tring', 'com.example.tring', 'http', 'https'].includes(env.naverScheme)
+      /^[a-z][a-z0-9+.-]*$/.test(env.naverScheme) && !['tring-dev', 'exp+tring', 'com.example.tring', 'club.getagrip.tring', 'http', 'https'].includes(env.naverScheme)
     ))) enabled.push('naver');
   }
   return { apiUrl, enabled };

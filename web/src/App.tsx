@@ -93,6 +93,19 @@ function shouldFollowLink(event: MouseEvent<HTMLAnchorElement>): boolean {
 type Access = { auth: AuthState; client?: TringQueryClient };
 
 export function App() {
+  const version = import.meta.env.VITE_WEB_RELEASE;
+  if (version === 'A' || version === 'B') {
+    return (
+      <main className="release-screen" data-version={version}>
+        <h1>트링 웹 검증 {version}</h1>
+      </main>
+    );
+  }
+
+  return <TringApp />;
+}
+
+function TringApp() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [nativeTabs, setNativeTabs] = useState(false);
   const [widgetPage, setWidgetPage] = useState<string>();

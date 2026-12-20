@@ -83,7 +83,7 @@ test('checks each platform and generates only registered callbacks and Apple ent
   });
   const disabled = nativeSettings({ ...env, mode: '' });
   assert.equal(disabled.TRING_ENTITLEMENTS, 'app/app.entitlements');
-  for (const naverScheme of ['tring-dev', 'http', 'evil\nSETTING=value']) {
+  for (const naverScheme of ['tring-dev', 'club.getagrip.tring', 'http', 'evil\nSETTING=value']) {
     assert.equal(nativeSettings({ ...env, naverScheme }).TRING_NAVER_SCHEME, disabled.TRING_NAVER_SCHEME);
   }
 });

@@ -1,6 +1,6 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, NativeModules, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Linking, NativeModules, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { URL } from 'react-native-url-polyfill';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -8,13 +8,10 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { appReadyMessage, getDetailId, readWebMessage, sendToAppPage, sendToWeb, widgetReadyMessage } from './bridge';
 import { colors } from './colors';
 import { nativeAuth } from './native-auth';
-import { bundleEntryUrl, fetchBundleVersion } from './web-bundle';
 import { getWebUrl } from './web-url';
 import { accountOwner, widgetOwner, type WidgetState, type WidgetStore } from './widget';
 
 const webUrl = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL, URL, __DEV__);
-const bundleOrigin = webUrl?.protocol === 'https:' && process.env.EXPO_PUBLIC_TRING_WEB_BUNDLES === 'true'
-  ? webUrl.origin : undefined;
 
 const widget: WidgetStore | undefined = Platform.OS === 'ios' ? NativeModules.DdayWidgetBridge : undefined;
 const mockWidget = __DEV__ && !process.env.EXPO_PUBLIC_TRING_MODE && webUrl?.protocol === 'http:';
@@ -25,11 +22,7 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
   const focused = useIsFocused();
   const setTabBarVisible = useContext(TabBarVisibility);
   const [showTabs, setShowTabs] = useState(tab === 'ddays');
-  const [version, setVersion] = useState<string | null | undefined>(bundleOrigin ? undefined : null);
-  const [latestVersion, setLatestVersion] = useState<string>();
-  const activeVersion = useRef<string | null | undefined>(version);
-  const fallbackUri = webUrl && tab === 'ddays' ? webUrl.origin + '/ddays' : webUrl?.href;
-  const uri = bundleOrigin && version ? bundleEntryUrl(bundleOrigin, version, tab) : fallbackUri;
+  const uri = webUrl && tab === 'ddays' ? webUrl.origin + '/ddays' : webUrl?.href;
   const [loadFailed, setLoadFailed] = useState(false);
   const webView = useRef<WebView<object>>(null);
   const canGoBack = useRef(false);
@@ -41,42 +34,6 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
   const { ddayId } = useLocalSearchParams<{ ddayId?: string }>();
   const detailPath = typeof ddayId === 'string' ? `/ddays/${ddayId}` : '';
   const pendingPath = tab === 'calendar' && getDetailId(detailPath) ? detailPath : undefined;
-
-  useEffect(() => {
-    if (!bundleOrigin || !focused) return;
-    const origin = bundleOrigin;
-    let cancelled = false;
-
-    async function refresh() {
-      const latest = await fetchBundleVersion(origin);
-      if (cancelled) return;
-      if (activeVersion.current === undefined) {
-        activeVersion.current = latest ?? null;
-        setVersion(activeVersion.current);
-      }
-      if (latest) setLatestVersion(latest);
-    }
-
-    void refresh();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    return () => {
-      cancelled = true;
-      subscription.remove();
-    };
-  }, [focused]);
-
-  function applyWebBundle() {
-    if (!latestVersion) return;
-    canGoBack.current = false;
-    canGoBackInWeb.current = false;
-    bridgeReady.current = false;
-    appPage.current = undefined;
-    activeVersion.current = latestVersion;
-    setVersion(latestVersion);
-    setLoadFailed(false);
-  }
 
   useEffect(() => nativeAuth.subscribe((state) => {
     if (widget && tab === 'calendar' && !mockWidget && state.status !== 'restoring' && state.status !== 'restore-failed') {
@@ -192,16 +149,8 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {version !== undefined && latestVersion && latestVersion !== version && !loadFailed && focused ? (
-        <Pressable accessibilityRole="button" style={styles.update} onPress={applyWebBundle}>
-          <Text style={styles.buttonLabel}>새 버전 열기 (작성 중인 내용은 먼저 저장해 주세요)</Text>
-        </Pressable>
-      ) : null}
-      {version === undefined ? (
-        <View style={styles.notice}><Text style={styles.description}>트링 웹을 준비하고 있어요.</Text></View>
-      ) : webUrl && uri && !loadFailed ? (
+      {webUrl && uri && !loadFailed ? (
         <WebView<object>
-          key={version ?? 'default'}
           ref={webView}
           style={styles.screen}
           source={{ uri }}
@@ -241,11 +190,7 @@ export function WebTab({ tab }: { tab: 'calendar' | 'ddays' }) {
               <Pressable
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-                onPress={() => {
-                  if (latestVersion && latestVersion !== version) applyWebBundle();
-                  else if (version) { activeVersion.current = null; setVersion(null); }
-                  setLoadFailed(false);
-                }}
+                onPress={() => setLoadFailed(false)}
               >
                 <Text style={styles.buttonLabel}>다시 시도</Text>
               </Pressable>
@@ -268,7 +213,6 @@ const styles = StyleSheet.create({
   },
   title: { color: colors.text, fontSize: 24, lineHeight: 32, fontWeight: '700', textAlign: 'center' },
   description: { color: colors.muted, fontSize: 16, lineHeight: 24, textAlign: 'center' },
-  update: { padding: 12, backgroundColor: colors.primary },
   button: {
     minHeight: 48,
     justifyContent: 'center',
