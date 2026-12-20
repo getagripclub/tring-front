@@ -50,6 +50,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: play-internal
+    concurrency:
+      group: tring-android-play-internal
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write

@@ -9,6 +9,8 @@
 
 iOS는 `ios-testflight.yml`, Android는 `android-play.yml`, 웹은 기존 `frontend-pages.yml`에서 실행한다. 세 워크플로가 같은 병합 SHA를 독립적으로 검증하며, 어느 쪽도 나머지 플랫폼을 기다리지 않는다. 웹은 모바일 빌드 번호와 무관하며 기존 Pages 배포 조건과 키를 유지한다.
 
+같은 플랫폼의 배포 작업은 한 번에 하나만 실행한다. 진행 중인 배포는 취소하지 않고, 새 배포가 들어오면 해당 플랫폼의 이전 대기 작업만 교체해 마지막 대기 작업 한 건을 남긴다. 플랫폼 간에는 대기열을 공유하지 않는다.
+
 ## GitHub 설정
 
 1. `testflight`, `play-internal` Environment를 만들고 Deployment branches를 `main`으로 제한한다. 워크플로 파일 변경을 리뷰하고 `main` 직접 push를 막는다.
