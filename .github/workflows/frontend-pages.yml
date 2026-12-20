@@ -4,12 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,7 +33,10 @@ jobs:
           npx --yes pnpm@12.9.1 --filter tring-web build
           python3 deploy/pages/prepare.py web/dist "$GITHUB_SHA"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'))
         with:
           name: tring-pages-${{ github.sha }}
           path: web/dist/
@@ -39,7 +44,10 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
     needs: verify
     name: Publish static Pages site
     runs-on: ubuntu-latest

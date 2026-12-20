@@ -17,6 +17,12 @@ GitHub Actions는 PR에서는 검사만 하고, `main`에서만 정적 앱 번�
 
 Pages Edit는 계정 범위라 **동일 계정에 다른 Pages 프로젝트가 있다면 그 프로젝트에도 적용**됩니다. 배포 스크립트는 트링 프로젝트만 대상으로 고정하지만 토큰 자체의 범위를 줄이지는 않습니다. 프로젝트 단위로 분리해야 하면 트링 전용 Cloudflare 계정을 쓰거나 토큰을 저장하지 않고 Cloudflare 대시보드에서 수동 업로드합니다. [Direct Upload 자동화 안내](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 
+## 현재 main 다시 빌드하기
+
+GitHub Actions에서 **Tring frontend Pages → Run workflow**를 선택하고 브랜치를 `main`으로 지정합니다. 검증을 통과하면 `tring-pages-<SHA>` 산출물을 하루 동안 내려받을 수 있습니다. `TRING_PAGES_DEPLOY_ENABLED=true`이면 같은 실행에서 Cloudflare Pages에도 게시합니다.
+
+대시보드에서 직접 배포하려면 산출물의 `version.json`에 적힌 SHA가 현재 `main`의 SHA와 일치하는지 확인합니다. ZIP을 풀어 `index.html`, `version.json`, `_headers`, `assets/`가 바로 들어 있는 폴더를 기존 `tring-web-preview` 프로젝트의 **Production**에 업로드합니다.
+
 ## 배포 결과 검증
 
 업로드 후 Actions에서 공개 `/version.json`의 SHA, `/`와 `/ddays`, 두 경로가 불러오는 JavaScript를 확인합니다. HTML과 버전 정보는 캐시하지 않고, 파일 이름에 해시가 붙은 자원만 장기 캐시합니다. 다시 열면 새 번들을 받고, 열린 화면을 강제로 새로고침하지 않습니다. 되돌릴 때는 Pages 롤백 기능을 사용합니다.
