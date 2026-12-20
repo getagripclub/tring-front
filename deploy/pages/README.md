@@ -1,6 +1,6 @@
 # 트링 웹 배포: Cloudflare Pages 무료 플랜
 
-GitHub Actions는 PR에서는 검사만 하고, `main`에서만 정적 앱 번들을 `tring-web-preview.pages.dev`로 배포합니다. 앱이나 API·DB는 이 작업으로 배포되지 않습니다. Pages Functions, Workers, R2는 사용하지 않습니다. 이미 만들어둔 Direct Upload 프로젝트의 **production branch가 main인지** 첫 배포 전에 확인하세요.
+GitHub Actions는 PR에서는 검사만 하고, PR이 `main`에 병합된 push에서만 정적 앱 번들을 `tring-web-preview.pages.dev`로 배포합니다. 앱이나 API·DB는 이 작업으로 배포되지 않습니다. Pages Functions, Workers, R2는 사용하지 않습니다. 이미 만들어둔 Direct Upload 프로젝트의 **production branch가 main인지** 첫 배포 전에 확인하세요.
 
 ## 무료 한도와 첫 배포
 

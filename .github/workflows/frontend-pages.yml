@@ -12,10 +12,23 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 2
           persist-credentials: false
+      - id: merge
+        name: Check that this push is a PR merged into main
+        if: github.repository == 'getagripclub/tring-front' && github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced && !github.event.created && !github.event.deleted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: bash deploy/is-main-pr-merge.sh >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
@@ -24,6 +37,12 @@ jobs:
       - run: npx --yes pnpm@12.9.1 --filter tring-mobile typecheck
       - run: node --test web/tests/*.test.mjs mobile/tests/*.test.mjs
       - run: python3 -m unittest discover -s deploy/pages -p 'test_*.py'
+      - name: Verify the release guards and offline Play upload contract
+        if: github.event_name == 'pull_request'
+        run: |
+          bash deploy/test-main-pr-merge.sh
+          node --test deploy/mobile/release-versions.test.mjs
+          python3 deploy/mobile/test_upload_play.py
       - name: Build and verify static assets
         env:
           VITE_TRING_MODE: app
@@ -31,7 +50,7 @@ jobs:
           npx --yes pnpm@12.9.1 --filter tring-web build
           python3 deploy/pages/prepare.py web/dist "$GITHUB_SHA"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+        if: steps.merge.outputs.merged == 'true' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
         with:
           name: tring-pages-${{ github.sha }}
           path: web/dist/
@@ -39,7 +58,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
+    if: needs.verify.outputs.merged == 'true' && vars.TRING_PAGES_DEPLOY_ENABLED == 'true'
     needs: verify
     name: Publish static Pages site
     runs-on: ubuntu-latest
