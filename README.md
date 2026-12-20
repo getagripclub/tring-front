@@ -87,7 +87,7 @@ pnpm --filter tring-mobile ios
 pnpm --filter tring-mobile android
 ```
 
-개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 개발용 앱 식별자는 `com.example.tring`, URL 스킴은 `tring-dev`입니다.
+개발 빌드가 설치된 기기에서는 `pnpm --filter tring-mobile start`로 Metro를 실행합니다. 앱 식별자는 iOS `club.getagrip.tring`과 Android `com.example.tring`입니다. 개발용 URL 스킴은 `tring-dev`입니다.
 
 앱이 열 웹 주소는 `mobile/.env`의 `EXPO_PUBLIC_WEB_URL`로 설정합니다. 배포 빌드에는 HTTPS 주소를 설정합니다.
 
@@ -99,7 +99,7 @@ pnpm --filter tring-mobile android
 
 일수는 서울 날짜를 기준으로 계산합니다. 위젯은 앱에 저장된 제목과 기준일을 사용하며 서버를 직접 조회하지 않습니다. 이 기기에서 선택한 항목을 수정·삭제하거나 로그아웃하면 앱이 갱신을 요청합니다. 실제 반영 시점은 iOS가 결정합니다.
 
-실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. 개발용 번들 ID는 `com.example.tring`과 `com.example.tring.DdayWidget`이며 공유 그룹은 `group.com.example.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
+실기기에서는 Xcode의 `app`과 `DdayWidget`에 같은 개발 팀과 App Group을 지정하고 각 번들 ID의 서명 프로파일에 권한을 반영하세요. iOS 번들 ID는 `club.getagrip.tring`과 `club.getagrip.tring.DdayWidget`이며 공유 그룹은 `group.club.getagrip.tring`입니다. 그룹을 변경하면 [앱 기본 권한](mobile/ios/app/app.entitlements), [Apple 로그인 권한](mobile/ios/app/apple.entitlements), [확장 권한](mobile/ios/DdayWidget/DdayWidget.entitlements), [공유 파일 위치](mobile/ios/DdayWidget/WidgetDday.swift)를 함께 바꿉니다. [위젯 검증 방법](.agents/skills/tring-architecture/references/verification.md#ios-디데이-위젯-검증)
 
 ### 앱 로그인
 
@@ -189,4 +189,4 @@ pnpm --filter tring-web dev --host 127.0.0.1 --port 4174 --strictPort
 
 다른 터미널에서 `EXPO_PUBLIC_WEB_URL=http://localhost:4174 pnpm --filter tring-mobile start`로 Metro를 시작합니다. Android는 `adb reverse tcp:4174 tcp:4174`를 연결합니다. 개발 빌드에서 해당 Metro 서버를 선택하고 **앱 연결됨**을 확인합니다.
 
-Maestro에서 `com.example.tring`을 열고 12월 18일 등록 → 다음 해 1월 8일로 수정 → 앱 재실행 후 날짜 확인 → 삭제 → 앱 재실행 후 삭제 확인 순서로 테스트합니다. 한 흐름이 끝날 때까지 Vite와 Metro는 계속 실행합니다. 기기별 조건과 기대 결과는 [검증 가이드](.agents/skills/tring-architecture/references/verification.md#maestro로-등록부터-삭제까지-확인)를 참고하세요.
+Maestro에서 플랫폼별 앱 식별자로 트링을 열고 12월 18일 등록 → 다음 해 1월 8일로 수정 → 앱 재실행 후 날짜 확인 → 삭제 → 앱 재실행 후 삭제 확인 순서로 테스트합니다. 한 흐름이 끝날 때까지 Vite와 Metro는 계속 실행합니다. 기기별 조건과 기대 결과는 [검증 가이드](.agents/skills/tring-architecture/references/verification.md#maestro로-등록부터-삭제까지-확인)를 참고하세요.

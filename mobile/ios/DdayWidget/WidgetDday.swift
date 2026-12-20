@@ -4,7 +4,7 @@ import Foundation
 struct WidgetDday: Codable, Equatable {
   static let kind = "DdayWidget"
   static var file: URL? {
-    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.example.tring")?
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.club.getagrip.tring")?
       .appendingPathComponent("widget-dday.json")
   }
 
