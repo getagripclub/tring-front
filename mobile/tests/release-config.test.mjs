@@ -30,6 +30,40 @@ function check(platform, env) {
   });
 }
 
+function checkApi(apiUrl, statuses) {
+  const mock = `
+    const statuses = ${JSON.stringify(statuses)};
+    globalThis.fetch = async (url, options) => {
+      if (!url.startsWith('https://api.example.test/') || options.redirect !== 'manual') {
+        throw new Error('Unexpected API request');
+      }
+      return new Response(null, { status: statuses[new URL(url).pathname] ?? 404 });
+    };
+  `;
+  return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(mock)}`, script, '--check-api'], {
+    env: { EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API_URL: apiUrl },
+    encoding: 'utf8',
+  });
+}
+
+test('accepts the release API when the prefixed health and anonymous user routes respond as expected', () => {
+  const result = checkApi(appEnv.EXPO_PUBLIC_API_URL + '/', { '/dday/ping': 200, '/dday/users/me': 401 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /\/ping: HTTP 200/);
+  assert.match(result.stdout, /\/users\/me: HTTP 401/);
+});
+
+test('rejects HTTP URLs, redirects and a successful anonymous user response', () => {
+  const insecure = checkApi('http://api.example.test/dday', {});
+  assert.equal(insecure.status, 1);
+  assert.match(insecure.stderr, /valid HTTPS base URL/);
+
+  const result = checkApi(appEnv.EXPO_PUBLIC_API_URL, { '/dday/ping': 302, '/dday/users/me': 200 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\/ping: HTTP 302, expected 200/);
+  assert.match(result.stderr, /\/users\/me: HTTP 200, expected 401/);
+});
+
 test('rejects missing app mode and insecure URLs without printing supplied values', () => {
   const address = 'http://fixture.example.test/dday';
   const result = check('android', { EXPO_PUBLIC_WEB_URL: address, EXPO_PUBLIC_API_URL: address });

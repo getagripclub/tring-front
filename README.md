@@ -124,6 +124,8 @@ pnpm --filter tring-mobile android
 
 Release를 빌드할 환경에서 `pnpm --filter tring-mobile auth:configure --release`로 네이티브 설정을 준비한 뒤 Xcode Archive 또는 Gradle Release를 실행합니다. Xcode를 Dock에서 열 때는 빌드에서도 읽을 수 있도록 모바일 설정 파일에 공개 환경 변수를 둡니다. 빌드에서 `app` 모드, HTTPS 웹·API 주소, 해당 플랫폼의 로그인 수단, 적용된 OAuth 콜백과 iOS 권한 파일을 확인합니다.
 
+`pnpm --filter tring-mobile auth:configure --check-api`로 출시용 `EXPO_PUBLIC_API_URL`의 HTTPS 연결을 확인할 수 있습니다. `/ping`은 200, 인증 정보 없이 요청한 `/users/me`는 401이어야 합니다. 실기기에서 소셜 로그인과 디데이 조회·저장을 확인합니다.
+
 Android Release는 소스 변경 없이 공개 환경 변수만 바꾸는 경우에도 최신 값이 포함되도록 JavaScript 번들을 매번 생성합니다.
 
 `mobile/app.json`의 `expo.version`, `expo.ios.buildNumber`, `expo.android.versionCode`에 표시 버전과 플랫폼별 빌드 번호를 기록합니다. Android는 이 값을 사용합니다. iOS는 Xcode의 Marketing Version과 Current Project Version으로 Info.plist를 채우므로 버전을 올릴 때 Xcode 설정도 맞춥니다. Release 빌드는 Xcode의 버전과 Bundle ID가 Expo 설정과 일치하는지 검사합니다.
