@@ -1,0 +1,82 @@
+name: iOS TestFlight release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  EXPO_PUBLIC_TRING_MODE: app
+
+jobs:
+  release-plan:
+    if: github.repository == 'getagripclub/tring-front' && !github.event.forced && !github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios: ${{ steps.plan.outputs.ios }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: plan
+        name: Compare the verified main merge with its previous revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(bash deploy/is-main-pr-merge.sh)" != "merged=true" ]]; then
+            echo "No matching merged PR into main; skipping store release."
+            exit 0
+          fi
+          node deploy/mobile/release-versions.mjs "$BEFORE" "$GITHUB_SHA" ios >> "$GITHUB_OUTPUT"
+
+  ios:
+    if: needs.release-plan.outputs.ios == 'true' && vars.TRING_ENABLE_IOS_UPLOAD == 'true'
+    needs: release-plan
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: testflight
+    env:
+      EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+      EXPO_PUBLIC_APPLE_IOS_ENABLED: ${{ vars.EXPO_PUBLIC_APPLE_IOS_ENABLED }}
+      EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY: ${{ vars.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY }}
+      EXPO_PUBLIC_NAVER_CLIENT_ID: ${{ vars.EXPO_PUBLIC_NAVER_CLIENT_ID }}
+      EXPO_PUBLIC_NAVER_IOS_SCHEME: ${{ vars.EXPO_PUBLIC_NAVER_IOS_SCHEME }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npx --yes pnpm@12.9.1 install --frozen-lockfile
+      - run: npx --yes pnpm@12.9.1 --filter tring-mobile auth:configure --release
+      - run: pod install --deployment
+        working-directory: mobile/ios
+      - name: Sign, archive, and upload to App Store Connect
+        run: bash deploy/mobile/upload-ios.sh
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_TEAM_ID: ${{ vars.ASC_TEAM_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_CERT_P12_B64: ${{ secrets.IOS_CERT_P12_B64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_APP_PROFILE_B64: ${{ secrets.IOS_APP_PROFILE_B64 }}
+          IOS_WIDGET_PROFILE_B64: ${{ secrets.IOS_WIDGET_PROFILE_B64 }}
