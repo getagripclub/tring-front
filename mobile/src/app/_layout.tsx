@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
+import { accountTabEnabled } from '../bridge';
 import { colors } from '../colors';
 import { TabBarVisibility } from '../WebTab';
 
@@ -27,6 +28,10 @@ export default function Layout() {
         <NativeTabs.Trigger name="ddays">
           <NativeTabs.Trigger.Icon sf="list.bullet" drawable="ic_tab_ddays" />
           <NativeTabs.Trigger.Label>디데이</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="account" hidden={!accountTabEnabled}>
+          <NativeTabs.Trigger.Icon sf="person" drawable="ic_tab_account" />
+          <NativeTabs.Trigger.Label>내정보</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     </TabBarVisibility.Provider>

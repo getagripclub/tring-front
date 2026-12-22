@@ -15,10 +15,12 @@ type WebMessage =
   | { type: 'dday-opened'; path: string }
   | { type: 'navigation-state'; canGoBack: boolean; tabBarVisible?: boolean };
 
+export const accountTabEnabled = process.env.EXPO_PUBLIC_TRING_MODE === 'app';
+
 export const appReadyMessage = {
   type: 'app-ready',
   version: bridgeVersion,
-  capabilities: ['open-dday', 'auth', 'api', 'native-tabs'],
+  capabilities: ['open-dday', 'auth', 'api', 'native-tabs', ...(accountTabEnabled ? ['account-tab'] : [])],
 } as const;
 
 export const widgetReadyMessage = {
