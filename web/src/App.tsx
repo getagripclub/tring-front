@@ -26,6 +26,7 @@ declare global {
 const bridgeVersion = 1;
 let documentId: string | undefined;
 const calendarPath = '/';
+const accountPath = '/account';
 const ddayListPath = '/ddays';
 const exampleDetail = '/ddays/verification';
 const ddayEntryPath = '/dday/new';
@@ -53,7 +54,7 @@ function getStackParent() {
 function getBackPath(path: string): string | undefined {
   const editParent = getEditParent(path);
   if (editParent) return editParent;
-  if (path === ddayListPath) return calendarPath;
+  if (path === ddayListPath || (appMode && path === accountPath)) return calendarPath;
   if (path === ddayEntryPath) return getStackParent() ?? calendarPath;
   if (getDetailId(path)) return getStackParent() ?? ddayListPath;
 }
@@ -107,7 +108,7 @@ export function App() {
 
 function TringApp() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
-  const [nativeTabs, setNativeTabs] = useState(false);
+  const [{ nativeTabs, accountTab }, setTabs] = useState({ nativeTabs: false, accountTab: false });
   const [widgetPage, setWidgetPage] = useState<string>();
   const [appConnected, setAppConnected] = useState(false);
   const [{ auth, client }, setAccess] = useState<Access>(() => ({
@@ -190,7 +191,7 @@ function TringApp() {
         canOpenDday = capabilities.includes('open-dday');
         const hasTabs = canOpenDday && capabilities.includes('native-tabs');
         if (hasTabs && window.location.pathname === ddayListPath) tabRoot = ddayListPath;
-        setNativeTabs(hasTabs);
+        setTabs({ nativeTabs: hasTabs, accountTab: hasTabs && capabilities.includes('account-tab') });
         setWidgetPage(capabilities.includes('dday-widget') ? documentId : undefined);
         setAppConnected(canOpenDday);
         authBridge?.setCapabilities(capabilities);
@@ -273,6 +274,7 @@ function TringApp() {
         setPathname={setPathname}
         appConnected={appConnected}
         nativeTabs={nativeTabs}
+        accountTab={accountTab}
         widgetPage={widgetPage}
         deleteDialog={deleteDialog}
       />
@@ -287,11 +289,14 @@ type CalendarAppProps = {
   setPathname: (path: string) => void;
   appConnected: boolean;
   nativeTabs: boolean;
+  accountTab: boolean;
   widgetPage?: string;
   deleteDialog: RefObject<HTMLDialogElement | null>;
 };
 
-function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, nativeTabs, widgetPage, deleteDialog }: CalendarAppProps) {
+function CalendarApp({
+  account, onSignOut, pathname, setPathname, appConnected, nativeTabs, accountTab, widgetPage, deleteDialog,
+}: CalendarAppProps) {
   const widget = useDdayWidget(widgetPage, account?.sessionId);
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
   const [savedId, setSavedId] = useState<string>();
@@ -308,13 +313,14 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
   });
   const isMissingDetail = !canLoadDetail || (detail.error instanceof ApiError && detail.error.status === 404);
   const isDdayList = pathname === ddayListPath;
+  const isAccount = pathname === accountPath && account !== undefined;
   const isDdayEntry = pathname === ddayEntryPath;
   const isForm = isDdayEntry || Boolean(editParent);
   const backPath = nativeTabs && isDdayList ? undefined : getBackPath(pathname);
   const canGoBack = Boolean(backPath);
   const headingText = detailId ? (isMissingDetail ? '디데이를 찾을 수 없습니다.' :
     editParent ? '디데이 수정' : detail.data?.name ?? '디데이 상세') :
-    isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : '트링';
+    isDdayList ? '디데이 목록' : isDdayEntry ? '디데이 추가' : isAccount ? '내정보' : '트링';
 
   useLayoutEffect(() => {
     const title = account && detailId ? '디데이' : headingText;
@@ -397,10 +403,12 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
     </h1>
   );
 
+  const pageClass = isDdayList ? 'dday-index' : isForm ? 'dday-entry' : detailId ? 'dday-detail' :
+    isAccount ? 'account-page' : 'calendar-page';
   return (
-    <main className={`page${isDdayList ? ' dday-index' : isForm ? ' dday-entry' : detailId ? ' dday-detail' : ' calendar-page'}`}>
+    <main className={`page ${pageClass}`}>
       {backPath ? (
-        <nav className="dday-nav" aria-label="디데이">
+        <nav className="dday-nav" aria-label={isAccount ? '내정보' : '디데이'}>
           <a className="dday-back" href={backPath} onClick={goBack}>
             <ChevronLeft size={20} aria-hidden="true" />
             {backLinkText}
@@ -417,7 +425,18 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
       {nativeTabs && isDdayList ? (
         <header className="dday-actions dday-list-header">{title}{addDday}</header>
       ) : title}
-      {isDdayEntry ? (
+      {isAccount ? (
+        <>
+          <section className="account-panel" aria-label="내 계정">
+            <DdayIcon width={48} height={48} aria-hidden="true" />
+            <div>
+              <strong>{account.user.nickname || account.user.email || '트링 사용자'}</strong>
+              {account.user.nickname && account.user.email ? <span>{account.user.email}</span> : null}
+            </div>
+          </section>
+          <button type="button" className="action" onClick={onSignOut}>로그아웃</button>
+        </>
+      ) : isDdayEntry ? (
         <DdayForm initialDate={backPath === ddayListPath ? today : selectedDate} onSaved={handleSaved} />
       ) : isDdayList ? (
         <DdayList onNavigate={navigate} savedId={savedId} />
@@ -463,8 +482,9 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           onSelectDate={setSelectedDate}
           onNavigate={navigate}
           ddayAction={
-            <nav className="dday-actions" aria-label="디데이">
+            <nav className="dday-actions" aria-label="달력 메뉴">
               {!nativeTabs ? <a href={ddayListPath} onClick={navigate}>디데이 목록</a> : null}
+              {account && !accountTab ? <a href={accountPath} onClick={navigate}>내정보</a> : null}
               {addDday}
             </nav>
           }
@@ -475,16 +495,6 @@ function CalendarApp({ account, onSignOut, pathname, setPathname, appConnected, 
           디데이를 저장했습니다.
           <a href={getDdayDetailPath(savedId)} onClick={navigate}>상세 보기</a>
         </div>
-      ) : null}
-      {account && pathname === calendarPath ? (
-        <section className="account-panel" aria-label="내 계정">
-          <div>
-            <span>내 계정</span>
-            <strong>{account.user.nickname || account.user.email || '트링 사용자'}</strong>
-            {account.user.nickname && account.user.email ? <span>{account.user.email}</span> : null}
-          </div>
-          <button type="button" className="action" onClick={onSignOut}>로그아웃</button>
-        </section>
       ) : null}
       {mockMode ? (
         <footer className="bridge-verification">
