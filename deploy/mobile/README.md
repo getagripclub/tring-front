@@ -20,3 +20,12 @@ iOS는 `ios-testflight.yml`, Android는 `android-play.yml`, 웹은 기존 `front
 5. 준비한 플랫폼만 **저장소 Variables**의 `TRING_ENABLE_IOS_UPLOAD` 또는 `TRING_ENABLE_ANDROID_UPLOAD`를 `true`로 설정한다. 기본은 둘 다 비활성이다. 설정만 켜도 기존 버전이 재배포되진 않는다. 다음 번호 증가 PR부터 시작한다.
 
 검증: `node --test deploy/mobile/release-versions.test.mjs`, `python3 deploy/mobile/test_upload_play.py`. 실제 서명·업로드는 해당 환경이 준비된 뒤 첫 번호 증가 PR에서 확인한다.
+
+### Discord 배포 알림
+`mobile-deploy-notifications` GitHub 환경을 `main` 전용으로 만들고 환경 Secret
+`TRING_MOBILE_DEPLOY_DISCORD_WEBHOOK_URL`에 Discord 웹훅 URL을 저장한다. 기존
+웹훅으로 스레드에 보내려면 URL 끝에 `?thread_id=<스레드 ID>`를 붙인다.
+알림은 기본 브랜치에 알림 워크플로가 반영된 이후에 완료된 두 모바일 배포
+워크플로만 확인하며, 실제 업로드 성공·실패와 배포 취소를 구분한다.
+버전 변경 없음 또는 업로드 비활성화로 배포 잡이 건너뛴 경우 알림을 보내지 않는다.
+알림의 업로드 성공은 스토어 처리 완료나 테스터 설치를 뜻하지 않는다.
