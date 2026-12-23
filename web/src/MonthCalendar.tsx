@@ -1,13 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, type MouseEventHandler, type ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 
 import { CalendarAgenda } from './CalendarAgenda';
 import { DdayRetry } from './DdayViews';
 import { groupSchedules, scheduleQuery } from './api';
-import { formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth, type CalendarDate } from './calendar-date';
+import {
+  formatCalendarDate, getMonthCells, getSeoulToday, isCalendarMonth, selectMonth, shiftMonth,
+  type CalendarDate, type CalendarMonth,
+} from './calendar-date';
 import { countMarkers, markerLabels, type Marker } from './calendar-holidays';
-import { ChevronLeft, ChevronRight, DdayIcon } from './components/icons';
+import { ChevronDown, ChevronLeft, ChevronRight, DdayIcon } from './components/icons';
 import { dataEnabled } from './mode';
+import { MonthPicker } from './MonthPicker';
+import { useMonthSwipe } from './useMonthSwipe';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -19,16 +24,19 @@ type MonthCalendarProps = {
   savedId?: string;
   selectedDate: CalendarDate;
   onSelectDate: (date: CalendarDate) => void;
+  monthPickerOpen: boolean;
+  onMonthPickerChange: (open: boolean) => void;
   ddayAction: ReactNode;
   onNavigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
-export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNavigate, savedId }: MonthCalendarProps) {
+export function MonthCalendar({
+  selectedDate, onSelectDate, monthPickerOpen, onMonthPickerChange, ddayAction, onNavigate, savedId,
+}: MonthCalendarProps) {
   const today = getSeoulToday();
   const previous = shiftMonth(selectedDate, -1);
   const next = shiftMonth(selectedDate, 1);
-  const cells = getMonthCells(selectedDate);
-  const weeks = Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, (week + 1) * 7));
+  const swipe = useMonthSwipe(selectedDate, moveToMonth);
   const enabled = dataEnabled && isCalendarMonth(selectedDate);
   const schedule = useQuery({ ...scheduleQuery(selectedDate), enabled, select: groupSchedules });
   const days = schedule.isError ? undefined : schedule.data;
@@ -41,19 +49,10 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
     counts.forEach((_, marker) => legend.add(marker));
   });
 
-  const grid = useRef<HTMLTableSectionElement>(null);
-  const monthIndex = selectedDate.year * 12 + selectedDate.month;
-  const previousMonth = useRef(monthIndex);
-  useLayoutEffect(() => {
-    const direction = Math.sign(monthIndex - previousMonth.current);
-    previousMonth.current = monthIndex;
-    if (!direction || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const slide = grid.current?.animate([
-      { transform: `translateX(${direction * 18}px)`, opacity: 0.5 },
-      { transform: 'translateX(0)', opacity: 1 },
-    ], { duration: 230, easing: 'cubic-bezier(.2,.75,.25,1)' });
-    return () => slide?.cancel();
-  }, [monthIndex]);
+  function moveToMonth(month: CalendarMonth) {
+    const date = selectMonth(selectedDate, month);
+    if (date !== selectedDate) onSelectDate(date);
+  }
 
   function renderDay(date: CalendarDate, weekday: string) {
     const counts = markers.get(date.day);
@@ -85,6 +84,36 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
     );
   }
 
+  function renderMonth(month: CalendarMonth, preview?: 'previous' | 'next') {
+    const cells = getMonthCells(month);
+    const weeks = Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, (week + 1) * 7));
+    return (
+      <table
+        className="calendar-table"
+        aria-labelledby={preview ? undefined : 'calendar-month'}
+        aria-hidden={preview ? true : undefined}
+        data-preview={preview}
+      >
+        <thead>
+          <tr>
+            {weekdays.map((weekday) => <th key={weekday} scope="col" aria-label={`${weekday}요일`}>{weekday}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week, weekIndex) => (
+            <tr key={weekIndex}>
+              {week.map((date, weekdayIndex) => (
+                <td key={weekdays[weekdayIndex]}>
+                  {date && (preview ? date.day : renderDay(date, weekdays[weekdayIndex]))}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+
   const status = enabled && schedule.isPending ? (
     <p className="calendar-agenda-empty" role="status">일정을 불러오는 중입니다.</p>
   ) : schedule.isError ? (
@@ -95,37 +124,50 @@ export function MonthCalendar({ selectedDate, onSelectDate, ddayAction, onNaviga
     <>
       <section className="calendar-month" aria-labelledby="calendar-month">
         <div className="calendar-toolbar">
-          <h2 id="calendar-month">{selectedDate.year}년 {selectedDate.month}월</h2>
+          <h2 id="calendar-month">
+            <button
+              type="button"
+              className="calendar-month-trigger"
+              aria-haspopup="dialog"
+              aria-expanded={monthPickerOpen}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                onMonthPickerChange(true);
+              }}
+            >
+              {selectedDate.year}년 {selectedDate.month}월
+              <ChevronDown size={20} aria-hidden="true" />
+            </button>
+          </h2>
           <div className="calendar-controls">
-            <button type="button" aria-label="이전 달" disabled={!previous} onClick={() => previous && onSelectDate({ ...previous, day: 1 })}>
+            <button type="button" aria-label="이전 달" disabled={!previous} onClick={() => previous && moveToMonth(previous)}>
               <ChevronLeft aria-hidden="true" />
             </button>
             <button type="button" className="calendar-today" disabled={!isCalendarMonth(today)} onClick={() => onSelectDate(getSeoulToday())}>
               <span>오늘</span>
             </button>
-            <button type="button" aria-label="다음 달" disabled={!next} onClick={() => next && onSelectDate({ ...next, day: 1 })}>
+            <button type="button" aria-label="다음 달" disabled={!next} onClick={() => next && moveToMonth(next)}>
               <ChevronRight aria-hidden="true" />
             </button>
           </div>
         </div>
-        <table className="calendar-table" aria-labelledby="calendar-month">
-          <thead>
-            <tr>
-              {weekdays.map((weekday) => <th key={weekday} scope="col" aria-label={`${weekday}요일`}>{weekday}</th>)}
-            </tr>
-          </thead>
-          <tbody ref={grid}>
-            {weeks.map((week, weekIndex) => (
-              <tr key={weekIndex}>
-                {week.map((date, weekdayIndex) => (
-                  <td key={weekdays[weekdayIndex]}>
-                    {date ? renderDay(date, weekdays[weekdayIndex]) : null}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {monthPickerOpen ? (
+          <MonthPicker
+            initialMonth={selectedDate}
+            onDismiss={() => onMonthPickerChange(false)}
+            onConfirm={(month) => {
+              moveToMonth(month);
+              onMonthPickerChange(false);
+            }}
+          />
+        ) : null}
+        <div className="calendar-viewport" {...swipe.handlers}>
+          <div className="calendar-track" ref={swipe.track}>
+            {renderMonth(selectedDate)}
+            {previous && renderMonth(previous, 'previous')}
+            {next && renderMonth(next, 'next')}
+          </div>
+        </div>
         {legend.size > 0 ? (
           <ul className="calendar-legend" aria-label="일정 표시">
             {Array.from(legend, (marker) => (

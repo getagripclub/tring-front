@@ -117,8 +117,9 @@ function TringApp() {
   }));
   const login = useRef<ReturnType<typeof createAuthBridge> | undefined>(undefined);
   const deleteDialog = useRef<HTMLDialogElement>(null);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const tabBarVisible = Boolean(nativeTabs && client && (pathname === calendarPath || pathname === ddayListPath));
-  const canGoBack = Boolean(client && !tabBarVisible && getBackPath(pathname));
+  const canGoBack = Boolean(client && (monthPickerOpen || (!tabBarVisible && getBackPath(pathname))));
 
   useLayoutEffect(() => {
     if (!client) document.title = '로그인 | 트링';
@@ -152,6 +153,7 @@ function TringApp() {
           active.account.user.id !== auth.user.id)) {
         active.api.close();
         active = undefined;
+        setMonthPickerOpen(false);
         pendingDetail = undefined;
         syncHistory(true);
         window.scrollTo(0, 0);
@@ -171,6 +173,7 @@ function TringApp() {
     login.current = authBridge;
 
     function updatePath() {
+      setMonthPickerOpen(false);
       syncHistory();
       if (pendingDetail && !getEditParent(window.location.pathname)) {
         showPage(pendingDetail);
@@ -219,7 +222,10 @@ function TringApp() {
       }
 
       if (canOpenDday && (!appMode || active) && message.type === 'go-back') {
-        if (window.location.pathname === tabRoot) return;
+        if (window.location.pathname === tabRoot) {
+          setMonthPickerOpen(false);
+          return;
+        }
         if (deleteDialog.current?.open) {
           if (deleteDialog.current.getAttribute('aria-busy') !== 'true') deleteDialog.current.close();
           return;
@@ -277,6 +283,8 @@ function TringApp() {
         accountTab={accountTab}
         widgetPage={widgetPage}
         deleteDialog={deleteDialog}
+        monthPickerOpen={monthPickerOpen}
+        onMonthPickerChange={setMonthPickerOpen}
       />
     </QueryClientProvider>
   );
@@ -292,10 +300,13 @@ type CalendarAppProps = {
   accountTab: boolean;
   widgetPage?: string;
   deleteDialog: RefObject<HTMLDialogElement | null>;
+  monthPickerOpen: boolean;
+  onMonthPickerChange: (open: boolean) => void;
 };
 
 function CalendarApp({
   account, onSignOut, pathname, setPathname, appConnected, nativeTabs, accountTab, widgetPage, deleteDialog,
+  monthPickerOpen, onMonthPickerChange,
 }: CalendarAppProps) {
   const widget = useDdayWidget(widgetPage, account?.sessionId);
   const [selectedDate, setSelectedDate] = useState(getSeoulToday);
@@ -480,6 +491,8 @@ function CalendarApp({
           savedId={savedId}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
+          monthPickerOpen={monthPickerOpen}
+          onMonthPickerChange={onMonthPickerChange}
           onNavigate={navigate}
           ddayAction={
             <nav className="dday-actions" aria-label="달력 메뉴">

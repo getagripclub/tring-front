@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getMonthCells, getSeoulToday, isCalendarMonth, shiftMonth } from '../src/calendar-date.ts';
+import { getMonthCells, getSeoulToday, isCalendarMonth, selectMonth, shiftMonth } from '../src/calendar-date.ts';
 import { countMarkers, getHolidayLabel } from '../src/calendar-holidays.ts';
+import { dragAxis, swipeTarget } from '../src/calendar-swipe.ts';
 
 test('uses Seoul midnight for the transition to a new year', () => {
   assert.deepEqual(getSeoulToday(new Date('2024-12-31T14:59:59.999Z')), { year: 2024, month: 12, day: 31 });
@@ -22,6 +23,33 @@ test('moves across January and December in either direction', () => {
 
   assert.deepEqual(shiftMonth(december, 1), january);
   assert.deepEqual(shiftMonth(january, -1), december);
+});
+
+test('다른 달을 확정할 때만 1일을 선택한다', () => {
+  const current = { year: 2026, month: 12, day: 31 };
+  assert.equal(selectMonth(current, { year: 2026, month: 12 }), current);
+  assert.equal(selectMonth(current, { year: 2101, month: 1 }), current);
+  assert.deepEqual(selectMonth(current, { year: 2027, month: 12 }), { year: 2027, month: 12, day: 1 });
+  assert.deepEqual(selectMonth(current, { year: 2028, month: 2 }), { year: 2028, month: 2, day: 1 });
+});
+
+test('날짜 탭의 작은 움직임과 세로 스크롤은 가로 드래그에서 제외한다', () => {
+  assert.equal(dragAxis(-7, 4), 'pending');
+  assert.equal(dragAxis(8, -9), 'vertical');
+  assert.equal(dragAxis(-10, 10), 'vertical');
+  assert.equal(dragAxis(-8, 2), 'horizontal');
+  assert.equal(dragAxis(20, 1), 'horizontal');
+});
+
+test('가로 이동 거리가 달력 너비의 22%에 도달하면 한 달만 이동한다', () => {
+  const december = { year: 2026, month: 12 };
+  const january = { year: 2027, month: 1 };
+  for (const distance of [-0.219, 0, 0.219]) assert.equal(swipeTarget(december, distance), null);
+  assert.deepEqual(swipeTarget(december, -0.22), january);
+  assert.deepEqual(swipeTarget(january, 0.22), december);
+  assert.deepEqual(swipeTarget(january, -1), { year: 2027, month: 2 });
+  assert.equal(swipeTarget({ year: 1900, month: 1 }, 0.8), null);
+  assert.equal(swipeTarget({ year: 2100, month: 12 }, -0.8), null);
 });
 
 test('1900년 1월과 2100년 12월은 포함하고 그 밖의 월은 허용하지 않는다', () => {
