@@ -57,6 +57,9 @@ try:
         })
         api(f"{scope}:commit", "POST", {})
         committed = True
+        if output_path := os.environ.get("GITHUB_OUTPUT"):
+            with Path(output_path).open("a", encoding="utf-8") as output:
+                output.write("uploaded=true\n")
         print(f"Published versionCode {target} to Google Play internal testing")
 finally:
     if not committed:

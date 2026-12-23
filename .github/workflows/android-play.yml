@@ -111,9 +111,13 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           create_credentials_file: false
-      - name: Upload only to Play internal testing
+      - id: play-upload
+        name: Upload only to Play internal testing
         run: python3 deploy/mobile/upload-play.py
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
           ANDROID_VERSION_CODE: ${{ needs.release-plan.outputs.android_number }}
           ANDROID_AAB_PATH: mobile/android/app/build/outputs/bundle/release/app-release.aab
+      - name: Confirm new Play internal upload
+        if: ${{ steps.play-upload.outputs.uploaded == 'true' }}
+        run: echo "A new build was committed to Play internal testing."
