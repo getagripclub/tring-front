@@ -179,6 +179,9 @@ svg {
   margin-inline-end: -8px;
 }
 
+.calendar-month-trigger,
+.month-picker-year button,
+.month-picker-months button,
 .calendar-controls button,
 .calendar-day {
   display: grid;
@@ -191,6 +194,18 @@ svg {
   color: inherit;
 }
 
+.calendar-month-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  letter-spacing: inherit;
+}
+
+.calendar-month-trigger svg {
+  color: var(--color-primary);
+}
+
+.month-picker-year button,
 .calendar-controls button {
   min-width: 44px;
 }
@@ -207,13 +222,25 @@ svg {
   background: var(--color-selected);
 }
 
+.month-picker-year button:disabled,
 .calendar-controls button:disabled {
   color: var(--color-border);
   background: var(--color-disabled);
 }
 
-.calendar-table {
+.calendar-viewport {
+  overflow: clip;
   margin-top: 0.5rem;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.calendar-track {
+  position: relative;
+}
+
+.calendar-table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
@@ -234,6 +261,30 @@ svg {
 
 .calendar-table td {
   padding: 0;
+}
+
+/* Fit adjacent months into the active month's height, even across a change in week count. */
+.calendar-table[data-preview] {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.calendar-table[data-preview="previous"] {
+  left: -100%;
+}
+
+.calendar-table[data-preview] thead {
+  height: 1px;
+}
+
+.calendar-table[data-preview] td {
+  padding-bottom: 10px;
+  font-size: min(1rem, 6.5vw);
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .calendar-day {
@@ -640,13 +691,14 @@ a.calendar-agenda-item {
   color: var(--color-danger);
 }
 
-html:has(.delete-dialog[open]),
-body:has(.delete-dialog[open]) {
+html:has(.delete-dialog[open], .month-picker[open]),
+body:has(.delete-dialog[open], .month-picker[open]) {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
-.delete-dialog {
+.delete-dialog,
+.month-picker {
   box-sizing: border-box;
   width: min(24rem, calc(100% - 2rem));
   max-width: none;
@@ -661,14 +713,80 @@ body:has(.delete-dialog[open]) {
   overscroll-behavior: contain;
 }
 
-.delete-dialog::backdrop {
+.delete-dialog::backdrop,
+.month-picker::backdrop {
   background: #123b3475;
 }
 
-.delete-dialog[open] {
+.delete-dialog[open],
+.month-picker[open] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
+}
+
+.month-picker[open] {
+  gap: 16px;
+  width: min(24rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 5vw, 24px);
+  overflow: auto;
+}
+
+.month-picker h2 {
+  margin: 0;
+  font-size: var(--type-section);
+}
+
+.month-picker-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.month-picker-year label {
+  position: relative;
+  min-width: 0;
+}
+
+.month-picker-year label svg {
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 9px);
+  pointer-events: none;
+  color: var(--color-primary);
+}
+
+.month-picker-year select {
+  appearance: none;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 30px 6px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 650;
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.month-picker-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(21%, 3rem), 1fr));
+  gap: 6px;
+}
+
+.month-picker-months button {
+  min-height: max(44px, 2.75rem);
+  font-weight: 550;
+}
+
+.month-picker-months button[aria-pressed='true'] {
+  background: var(--color-selected);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 750;
 }
 
 .delete-message {
@@ -688,7 +806,8 @@ body:has(.delete-dialog[open]) {
   color: var(--color-text);
 }
 
-.delete-actions {
+.delete-actions,
+.month-picker-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -698,6 +817,11 @@ body:has(.delete-dialog[open]) {
 .dday-form-actions .action {
   flex: 1 1 6rem;
   padding-inline: 0.5rem;
+}
+
+.month-picker-actions .action {
+  flex: 1;
+  padding-inline: 8px;
 }
 
 .dday-form,
@@ -847,7 +971,8 @@ body:has(.delete-dialog[open]) {
   .dday-preview,
   .dday-updated,
   .dday-saved,
-  .delete-dialog[open] {
+  .delete-dialog[open],
+  .month-picker[open] {
     animation: appear 180ms ease-out;
   }
 }

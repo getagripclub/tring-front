@@ -32,6 +32,8 @@
 
 월간 달력의 오늘은 `Asia/Seoul` 기준으로 구한다. 월과 날짜는 연·월·일 값으로 다루며, 월 이동과 요일 계산에는 UTC 달력 연산을 사용한다. [달력 날짜 계산](../../../../web/src/calendar-date.ts)
 
+[연·월 선택창](../../../../web/src/MonthPicker.tsx)은 연도와 월을 임시로 보관하고 확인할 때만 적용한다. 선택창이 열리면 웹이 `navigation-state.canGoBack`을 켜서 Android 뒤로 가기로 창만 닫는다. [스와이프](../../../../web/src/useMonthSwipe.ts) 중에는 옆 달의 날짜만 보여 주고 현재 선택일과 일정 조회 대상을 유지한다. 화살표와 선택창, 스와이프는 같은 월 이동 규칙을 사용한다. 취소하거나 같은 달을 고르면 선택일을 유지한다.
+
 월간 일정은 연도와 월로 조회한다. 1900년 1월부터 2100년 12월까지 이동과 조회를 허용한다. 월을 바꾸면 이전 요청을 취소하고 해당 월의 1일을 선택한다. 달력 칸과 선택일 목록은 월간 응답을 일자별로 묶은 같은 데이터를 사용한다. `kind`는 일정 종류, `isHoliday`는 공휴일 여부를 나타낸다. 종류별 표시와 범례는 모양과 색을 함께 사용하며 날짜 버튼의 접근 가능한 이름에 종류별 개수가 포함된다. [월간 달력](../../../../web/src/MonthCalendar.tsx) · [선택일 일정](../../../../web/src/CalendarAgenda.tsx) · [백엔드 일정 모델](https://github.com/getagripclub/tring-backend/blob/main/src/main/kotlin/club/getagrip/dday/schedule/ScheduleModels.kt)
 
 `/dday/new`는 달력에서 고른 날짜를 기준일로 사용한다. 날짜 차이는 서울 기준 오늘과 입력한 날짜를 비교해 달력 일수로 구한다. 앞뒤 공백을 제거한 제목은 1~100자이고 기준일은 `1900-01-01`부터 `2100-12-31`까지다. 이 연도 제한은 입력에만 적용해 범위 밖의 기존 기록도 조회할 수 있다. [폼](../../../../web/src/DdayForm.tsx) · [디데이 날짜 계산](../../../../web/src/dday.ts) · [백엔드 디데이 계약](https://github.com/getagripclub/tring-backend/blob/main/README.md#d-days)

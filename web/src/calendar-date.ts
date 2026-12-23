@@ -1,6 +1,9 @@
 export type CalendarMonth = { year: number; month: number };
 export type CalendarDate = CalendarMonth & { day: number };
 
+export const firstCalendarYear = 1900;
+export const lastCalendarYear = 2100;
+
 const seoulDateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Seoul',
   calendar: 'gregory',
@@ -30,7 +33,13 @@ export function getSeoulToday(now = new Date()): CalendarDate {
 }
 
 export function isCalendarMonth({ year, month }: CalendarMonth): boolean {
-  return Number.isInteger(year) && year >= 1900 && year <= 2100 && Number.isInteger(month) && month >= 1 && month <= 12;
+  return Number.isInteger(year) && year >= firstCalendarYear && year <= lastCalendarYear &&
+    Number.isInteger(month) && month >= 1 && month <= 12;
+}
+
+export function selectMonth(current: CalendarDate, target: CalendarMonth): CalendarDate {
+  if (!isCalendarMonth(target) || (current.year === target.year && current.month === target.month)) return current;
+  return { year: target.year, month: target.month, day: 1 };
 }
 
 export function shiftMonth({ year, month }: CalendarMonth, offset: number): CalendarMonth | null {
