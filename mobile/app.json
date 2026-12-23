@@ -11,7 +11,7 @@
     ],
     "ios": {
       "bundleIdentifier": "club.getagrip.tring",
-      "buildNumber": "2"
+      "buildNumber": "3"
     },
     "android": {
       "package": "com.example.tring",
