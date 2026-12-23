@@ -172,6 +172,10 @@ test('blocks other origins and child frames even when the child origin matches',
   }
 });
 
+test('앱 로그인 모드에서만 웹에 내정보 탭을 알린다', () => {
+  assert.equal(appReadyMessage.capabilities.includes('account-tab'), process.env.EXPO_PUBLIC_TRING_MODE === 'app');
+});
+
 test('native tabs accept explicit visibility and send focus only to the configured origin', () => {
   assert.ok(appReadyMessage.capabilities.includes('native-tabs'));
   const navigation = { type: 'navigation-state', canGoBack: false };

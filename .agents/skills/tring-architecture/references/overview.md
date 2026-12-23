@@ -7,7 +7,7 @@
 | 영역      | 진입점과 현재 상태                                                                                                                                                                                         |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `web/`    | React·TypeScript·Vite 웹 앱이다. `main.tsx`가 웹 스타일과 폰트를 연결하고, `App.tsx`가 월간 달력 홈과 디데이 목록, 상세, 입력 및 미리보기를 표시한다. [웹 진입점](../../../../web/src/main.tsx) · [App](../../../../web/src/App.tsx) |
-| `mobile/` | iOS·Android용 Expo·React Native 앱이다. [네이티브 탭](../../../../mobile/src/app/_layout.tsx)이 달력과 디데이 [WebView](../../../../mobile/src/WebTab.tsx)를 관리한다. [앱 패키지](../../../../mobile/package.json) · [앱 진입점](../../../../mobile/src/app/index.tsx) |
+| `mobile/` | iOS·Android용 Expo·React Native 앱이다. [네이티브 탭](../../../../mobile/src/app/_layout.tsx)이 달력과 디데이 [WebView](../../../../mobile/src/WebTab.tsx), [내정보](../../../../mobile/src/app/account.tsx)를 관리한다. [앱 패키지](../../../../mobile/package.json) · [앱 진입점](../../../../mobile/src/app/index.tsx) |
 
 ## 계획된 웹·앱 경계
 
@@ -18,7 +18,8 @@
 ## 네이티브 탭
 
 - [Expo Router NativeTabs](https://docs.expo.dev/router/advanced/native-tabs/)의 달력은 설정된 웹 홈, 디데이는 같은 출처의 `/ddays`를 연다. 디데이 WebView는 첫 선택 때 생성한다. 탭마다 선택일·스크롤·웹 방문 기록과 QueryClient를 유지하고 네이티브 로그인 세션을 공유한다. 다시 선택된 탭은 `tab-focused`를 받아 활성 목록 또는 월별 일정을 갱신한다.
-- 앱은 `app-ready`에서 `native-tabs`를 알린다. 웹은 이 기능을 확인한 뒤 중복 이동 링크를 숨기고 `navigation-state.tabBarVisible`로 달력·목록에서만 탭을 표시한다. 현재 탭만 표시 여부와 Android 뒤로 가기를 제어한다. 기존 웹이 이 필드를 보내지 않으면 탭은 숨겨진다.
+- 앱은 `app-ready`에서 `native-tabs`를 알린다. 웹은 이 기능을 확인한 뒤 중복 이동 링크를 숨기고 `navigation-state.tabBarVisible`로 달력·목록에서 탭을 표시한다. 활성 WebView만 탭 표시 여부와 Android 뒤로 가기를 제어한다. 기존 웹이 이 필드를 보내지 않으면 탭은 숨겨진다.
+- 앱 로그인 모드에서만 `account-tab`을 알린다. 내정보 탭은 `nativeAuth`의 현재 사용자와 세션 ID를 사용해 닉네임·이메일을 표시하고 로그아웃한다. 세션이 끝나면 달력 탭의 로그인 화면으로 돌아간다. 이 기능이 없는 앱에서 로그인하면 웹이 달력에 내정보 링크를 표시하고 `/account`에서 기존 브리지로 로그아웃한다.
 - 외부 디데이 딥링크는 달력 탭으로 전달한다. 세션이 바뀌면 각 WebView는 기존 계정의 방문 정보를 지우고 자신의 시작 경로로 돌아간다.
 
 ## iOS 디데이 위젯
